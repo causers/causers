@@ -13,13 +13,49 @@ imported when actually needed.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Literal
+from types import ModuleType as _ModuleType
+from typing import TYPE_CHECKING, Literal, Protocol as _Protocol, cast as _cast
 
 import numpy as np
 import polars as pl
 
 if TYPE_CHECKING:
     import pandas as pd
+    import pyarrow as pa
+    from numpy.typing import NDArray as _NDArray
+
+    from pandas.core.arrays.floating import FloatingDtype as _FloatingDtype
+    from pandas.core.arrays.integer import IntegerDtype as _IntegerDtype
+
+    class _Integer(_Protocol):
+        IntegerDtype: type[_IntegerDtype]
+
+    class _Floating(_Protocol):
+        FloatingDtype: type[_FloatingDtype]
+
+    class _Arrays(_Protocol):
+        integer: _Integer
+        floating: _Floating
+
+    class _Core(_Protocol):
+        arrays: _Arrays
+
+    class _Types(_Protocol):
+        def is_datetime64_any_dtype(self, dtype: object, /) -> bool: ...
+
+    class _Api(_Protocol):
+        types: _Types
+
+    class _Pandas(_Protocol):
+        api: _Api
+        core: _Core
+        DataFrame: type[pd.DataFrame]
+        ArrowDtype: type[pd.ArrowDtype]
+        MultiIndex: type[pd.MultiIndex]
+        SparseDtype: type[pd.SparseDtype]
+
+    class _ArrowStorage(_Protocol):
+        _pa_array: pa.ChunkedArray
 
 
 # Public constants
@@ -27,8 +63,8 @@ PANDAS_AVAILABLE: bool = False
 PYARROW_AVAILABLE: bool = False
 
 # Private module variables
-_pd = None  # Lazy pandas module reference
-_pa = None  # Lazy pyarrow module reference
+_pd: _Pandas | None = None
+_pa: _ModuleType | None = None
 _logger = logging.getLogger("causers")
 
 
@@ -44,7 +80,7 @@ def _ensure_pandas() -> bool:
         return True
     try:
         import pandas as pd_module
-        _pd = pd_module
+        _pd = _cast("_Pandas", pd_module)
         PANDAS_AVAILABLE = True
         return True
     except ImportError:
@@ -69,7 +105,7 @@ def _ensure_pyarrow() -> bool:
         return False
 
 
-def detect_dataframe_type(df: Any) -> Literal["polars", "pandas"]:
+def detect_dataframe_type(df: object) -> Literal["polars", "pandas"]:
     """
     Detect whether df is a Polars or pandas DataFrame.
     
@@ -77,7 +113,7 @@ def detect_dataframe_type(df: Any) -> Literal["polars", "pandas"]:
     
     Parameters
     ----------
-    df : Any
+    df : object
         The object to check.
     
     Returns
@@ -95,7 +131,7 @@ def detect_dataframe_type(df: Any) -> Literal["polars", "pandas"]:
         return "polars"
     
     # Lazy check for pandas
-    if _ensure_pandas() and isinstance(df, _pd.DataFrame):
+    if _ensure_pandas() and _pd is not None and isinstance(df, _pd.DataFrame):
         return "pandas"
     
     # Not a recognized DataFrame type
@@ -125,7 +161,7 @@ def is_arrow_backed(series: pd.Series) -> bool:
     bool
         True if the series has ArrowDtype backing.
     """
-    if not _ensure_pandas():
+    if not _ensure_pandas() or _pd is None:
         return False
     return isinstance(series.dtype, _pd.ArrowDtype)
 
@@ -159,7 +195,7 @@ def validate_pandas_dataframe(
     ValueError
         If validation fails with specific error message.
     """
-    if not _ensure_pandas():
+    if not _ensure_pandas() or _pd is None:
         raise TypeError("pandas is required")
     
     # Check for MultiIndex columns
@@ -225,7 +261,7 @@ def extract_arrow_column(series: pd.Series) -> pl.Series:
     _logger.debug(f"Using Arrow zero-copy path for column '{col_name}'")
     
     # Access underlying PyArrow ChunkedArray
-    arrow_array = series.array._pa_array  # type: ignore
+    arrow_array = _cast("_ArrowStorage", series.array)._pa_array
     
     # Convert to Polars via PyArrow
     # pl.from_arrow handles ChunkedArray -> Polars Series
@@ -273,9 +309,10 @@ def extract_numpy_column(
     """
     _logger.debug(f"Using NumPy fallback for column '{col_name}'")
     
-    if not _ensure_pandas():
+    if not _ensure_pandas() or _pd is None:
         raise TypeError("pandas is required")
     
+    arr: _NDArray[np.float64] | _NDArray[np.int64]
     dtype = series.dtype
     
     # Check for nullable integer types first (before np.issubdtype which doesn't handle them)
@@ -287,7 +324,7 @@ def extract_numpy_column(
     # Check if this is an integer dtype that should be preserved
     # np.issubdtype only works with numpy dtypes, not pandas nullable dtypes
     try:
-        is_numpy_int = np.issubdtype(dtype, np.integer)
+        is_numpy_int = np.issubdtype(_cast(np.dtype, dtype), np.integer)
     except TypeError:
         is_numpy_int = False
     

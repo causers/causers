@@ -10,10 +10,14 @@ on Polars DataFrames.
 # ============================================================
 
 from typing import List as _List, Optional as _Optional, Union as _Union
+from typing import TYPE_CHECKING as _TYPE_CHECKING, cast as _cast
 import math as _math
 import warnings as _warnings
 import polars as _pl
 from polars.exceptions import ColumnNotFoundError as _ColumnNotFoundError
+
+if _TYPE_CHECKING:
+    import pandas as pd
 
 
 # ============================================================
@@ -110,10 +114,12 @@ def _convert_dataframe_if_pandas(
     )
     
     df_type = detect_dataframe_type(df)
+    # The detector checks isinstance for both tags and raises for other inputs.
     if df_type == "pandas":
-        validate_pandas_dataframe(df, required_cols)
-        return convert_pandas_to_polars(df, required_cols, int_columns=int_columns)
-    return df
+        pandas_df = _cast("pd.DataFrame", df)
+        validate_pandas_dataframe(pandas_df, required_cols)
+        return convert_pandas_to_polars(pandas_df, required_cols, int_columns=int_columns)
+    return _cast(_pl.DataFrame, df)
 
 
 def _warn_if_float_cluster(df: _pl.DataFrame, cluster: _Optional[str]) -> None:
@@ -1110,7 +1116,7 @@ def synthetic_did(
     # Since df is sorted by (unit, time), outcomes are already in row-major order:
     # [unit_0_period_0, unit_0_period_1, ..., unit_N-1_period_T-1]
     # This is O(1) extraction vs O(n_units × n_periods) for the filter loop
-    outcomes = df_sorted[outcome_col].cast(_pl.Float64).to_list()
+    outcomes: list[float] = df_sorted[outcome_col].cast(_pl.Float64).to_list()
     
     # Create index arrays
     control_indices = [unit_to_idx[u] for u in control_units]
@@ -1572,7 +1578,7 @@ def synthetic_control(
     # Since df is sorted by (unit, time), outcomes are already in row-major order:
     # [unit_0_period_0, unit_0_period_1, ..., unit_N-1_period_T-1]
     # This is O(1) extraction vs O(n_units × n_periods) for the filter loop
-    outcomes = df_sorted[outcome_col].cast(_pl.Float64).to_list()
+    outcomes: list[float] = df_sorted[outcome_col].cast(_pl.Float64).to_list()
     
     # Create index arrays
     control_indices = [unit_to_idx[u] for u in control_units]
@@ -1621,7 +1627,8 @@ def synthetic_control(
             )
     
     # Check for poor pre-treatment fit
-    outcome_std = df[outcome_col].std()
+    # Numeric dtype validation above rules out a timedelta standard deviation.
+    outcome_std = _cast(float | None, df[outcome_col].std())
     if outcome_std is not None and outcome_std > 0:
         relative_rmse = result.pre_treatment_rmse / outcome_std
         if relative_rmse > _POOR_FIT_RMSE_RATIO:
@@ -1645,7 +1652,7 @@ def dml(
     treatment_type: str = "binary",
     estimate_cate: bool = False,
     alpha: float = 0.05,
-    propensity_clip: tuple = (0.01, 0.99),
+    propensity_clip: tuple[float, float] = (0.01, 0.99),
     cluster: _Optional[str] = None,
     seed: _Optional[int] = None,
 ) -> DMLResult:
@@ -2217,10 +2224,26 @@ class BalanceCheckResult:
         Whether weighted statistics were computed.
     """
 
-    def __init__(self, _inner: _BalanceResult) -> None:
-        self._inner = _inner
+    if _TYPE_CHECKING:
+        mean_treated: dict[str, float]
+        mean_control: dict[str, float]
+        var_treated: dict[str, float]
+        var_control: dict[str, float]
+        sd_treated: dict[str, float]
+        sd_control: dict[str, float]
+        smd: dict[str, float]
+        variance_ratio: dict[str, float]
+        n_treated: int
+        n_control: int
+        ess_treated: float | None
+        ess_control: float | None
+        covariates: list[str]
+        is_weighted: bool
 
-    def __getattr__(self, name: str):
+    def __init__(self, _inner: _BalanceResult) -> None:
+        self._inner: _BalanceResult = _inner
+
+    def __getattr__(self, name: str) -> object:
         return getattr(self._inner, name)
 
     def __repr__(self) -> str:
@@ -2306,8 +2329,8 @@ def balance_check(
     treatment_col: str,
     covariate_cols: _Union[str, _List[str]],
     weights: _Optional[str] = None,
-    treatment_value=None,
-    control_value=None,
+    treatment_value: int | float | str | None = None,
+    control_value: int | float | str | None = None,
     max_categorical_levels: int = 1000,
 ) -> BalanceCheckResult:
     """Check covariate balance between treatment and control groups.
@@ -2413,8 +2436,12 @@ def balance_check(
     # ------------------------------------------------------------------
     # Auto-detect treatment / control values
     # ------------------------------------------------------------------
-    tv_int = tv_float = tv_str = None
-    cv_int = cv_float = cv_str = None
+    tv_int: int | None = None
+    tv_float: float | None = None
+    tv_str: str | None = None
+    cv_int: int | None = None
+    cv_float: float | None = None
+    cv_str: str | None = None
 
     if treatment_value is None:
         # Auto-detect from column
