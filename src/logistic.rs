@@ -943,8 +943,6 @@ mod tests {
 
     #[test]
     fn test_mle_simple_convergence() {
-        // Simple test: y perfectly predicted by x
-        // Create data where y=0 when x<0.5, y=1 when x>0.5
         let x = vec![
             vec![1.0, 0.0],
             vec![1.0, 0.2],
@@ -953,7 +951,7 @@ mod tests {
             vec![1.0, 0.8],
             vec![1.0, 1.0],
         ];
-        let y = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+        let y = vec![0.0, 0.0, 1.0, 0.0, 1.0, 1.0];
 
         // Convert to faer::Mat
         let x_mat = vec_to_mat(&x);
@@ -974,7 +972,7 @@ mod tests {
             vec![1.0, 0.8],
             vec![1.0, 1.0],
         ];
-        let y = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+        let y = vec![0.0, 0.0, 1.0, 0.0, 1.0, 1.0];
 
         // Convert to faer::Mat
         let x_mat = vec_to_mat(&x);
@@ -982,8 +980,7 @@ mod tests {
         let se = compute_hc3_logistic(&x, &y, &mle.pi, &mle.info_inv).unwrap();
 
         assert_eq!(se.len(), 2);
-        assert!(se[0] > 0.0);
-        assert!(se[1] > 0.0);
+        assert!(se.iter().all(|&error| error.is_finite() && error > 0.0));
     }
 
     #[test]

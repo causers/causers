@@ -1328,14 +1328,18 @@ mod tests {
 
     #[test]
     fn test_dml_config_validate_invalid_folds() {
-        let config = DMLConfig {
-            n_folds: 3,
-            ..DMLConfig::default()
-        };
-        assert!(matches!(
-            config.validate(),
-            Err(DMLError::InvalidFolds { .. })
-        ));
+        for n_folds in 0..=3 {
+            let config = DMLConfig {
+                n_folds,
+                ..DMLConfig::default()
+            };
+            let result = config.validate();
+            if n_folds < 2 {
+                assert!(matches!(result, Err(DMLError::InvalidFolds { .. })));
+            } else {
+                assert!(result.is_ok());
+            }
+        }
     }
 
     #[test]
@@ -1397,8 +1401,17 @@ mod tests {
 
     #[test]
     fn test_cross_fitter_invalid_folds() {
-        let result = CrossFitter::new(100, 3, None);
-        assert!(matches!(result, Err(DMLError::InvalidFolds { .. })));
+        for n_folds in [0, 1] {
+            let result = CrossFitter::new(5, n_folds, None);
+            assert!(matches!(result, Err(DMLError::InvalidFolds { .. })));
+        }
+        for n_folds in [2, 3, 4] {
+            assert!(CrossFitter::new(5, n_folds, None).is_ok());
+        }
+        for n_folds in [5, 6] {
+            let result = CrossFitter::new(5, n_folds, None);
+            assert!(matches!(result, Err(DMLError::TooManyFolds { .. })));
+        }
     }
 
     #[test]

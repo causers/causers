@@ -9,9 +9,9 @@ echo "Running tests for causers package..."
 echo "Running Rust tests..."
 cargo test
 
-# Build development version
-echo "Building development version..."
-maturin develop
+# Build optimized editable extension
+echo "Building optimized editable extension..."
+maturin develop --release
 
 # Run Python tests
 echo "Running Python tests..."

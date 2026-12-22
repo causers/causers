@@ -1,0 +1,74 @@
+name: Verify pull request
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Prepare environment and run tests
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+
+          echo "Installing build, runtime and test dependencies..."
+          python - <<'PY'
+          import os
+          import subprocess
+          import sys
+          import tomllib
+
+          print("Python:", sys.executable, flush=True)
+          if sys.prefix == sys.base_prefix or sys.prefix != os.environ["VIRTUAL_ENV"]:
+              sys.exit("Python is not using the activated virtual environment")
+
+          with open("pyproject.toml", "rb") as manifest:
+              config = tomllib.load(manifest)
+          project = config["project"]
+          requirements = [
+              *config["build-system"]["requires"],
+              *project["dependencies"],
+              *project["optional-dependencies"]["test"],
+          ]
+          subprocess.run([sys.executable, "-m", "pip", "install", *requirements], check=True)
+          PY
+
+          echo "Checking Maturin and required imports..."
+          maturin --version
+          python - <<'PY'
+          import numpy
+          import pandas
+          import polars
+          import pyarrow
+          import pyfixest
+          import pytest
+          import pytest_cov
+          import statsmodels.api
+          from azcausal.core.error import Placebo
+          from azcausal.core.panel import Panel
+          from azcausal.estimators.panel.sdid import SDID
+          from hypothesis import assume, given, settings, strategies
+          from hypothesis.extra import numpy as npst
+          from pysyncon import AugSynth, Dataprep, PenalizedSynth, Synth
+          PY
+
+          ./scripts/test.sh

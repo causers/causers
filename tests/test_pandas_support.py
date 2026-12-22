@@ -334,7 +334,9 @@ class TestErrorMessages:
     @pytest.mark.skipif(not HAS_PANDAS, reason="pandas not installed")
     def test_object_dtype_error(self) -> None:
         """Should raise ValueError for object dtype."""
-        df = pd.DataFrame({"x": ["a", "b", "c"], "y": [1.0, 2.0, 3.0]})
+        df = pd.DataFrame(
+            {"x": pd.Series(["a", "b", "c"], dtype=object), "y": [1.0, 2.0, 3.0]}
+        )
         
         with pytest.raises(ValueError, match="Column 'x' has object dtype"):
             validate_pandas_dataframe(df, ["x", "y"])
