@@ -1396,12 +1396,8 @@ pub fn compute_balance(
         let vr_value = compute_variance_ratio(report_var_t, report_var_c);
 
         // Insert into result maps
-        result
-            .mean_treated
-            .insert(name.clone(), report_mean_t);
-        result
-            .mean_control
-            .insert(name.clone(), report_mean_c);
+        result.mean_treated.insert(name.clone(), report_mean_t);
+        result.mean_control.insert(name.clone(), report_mean_c);
         result.var_treated.insert(name.clone(), report_var_t);
         result.var_control.insert(name.clone(), report_var_c);
         result.sd_treated.insert(name.clone(), report_sd_t);
@@ -3258,11 +3254,7 @@ mod tests {
         // Pooled SD = 2
         // SMD = (10 - 8) / 2 = 1.0
         let smd = compute_smd(10.0, 8.0, 4.0, 4.0);
-        assert!(
-            (smd - 1.0).abs() < 1e-10,
-            "Expected SMD = 1.0, got {}",
-            smd
-        );
+        assert!((smd - 1.0).abs() < 1e-10, "Expected SMD = 1.0, got {}", smd);
     }
 
     #[test]
@@ -3369,11 +3361,7 @@ mod tests {
     fn test_variance_ratio_basic() {
         // Basic test: var_t = 8, var_c = 4, VR = 2.0
         let vr = compute_variance_ratio(8.0, 4.0);
-        assert!(
-            (vr - 2.0).abs() < 1e-10,
-            "Expected VR = 2.0, got {}",
-            vr
-        );
+        assert!((vr - 2.0).abs() < 1e-10, "Expected VR = 2.0, got {}", vr);
     }
 
     #[test]
@@ -3414,11 +3402,7 @@ mod tests {
         // Treatment variance < control variance: VR < 1
         // var_t = 2, var_c = 4, VR = 0.5
         let vr = compute_variance_ratio(2.0, 4.0);
-        assert!(
-            (vr - 0.5).abs() < 1e-10,
-            "Expected VR = 0.5, got {}",
-            vr
-        );
+        assert!((vr - 0.5).abs() < 1e-10, "Expected VR = 0.5, got {}", vr);
     }
 
     #[test]
@@ -3447,11 +3431,7 @@ mod tests {
     fn test_variance_ratio_small_ratio() {
         // Small variance ratio
         let vr = compute_variance_ratio(1.0, 100.0);
-        assert!(
-            (vr - 0.01).abs() < 1e-10,
-            "Expected VR = 0.01, got {}",
-            vr
-        );
+        assert!((vr - 0.01).abs() < 1e-10, "Expected VR = 0.01, got {}", vr);
     }
 
     #[test]

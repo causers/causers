@@ -9,16 +9,15 @@ Covers:
 import math
 import warnings
 
+import causers
 import numpy as np
 import polars as pl
 import pytest
 
-import causers
-
-
 # ============================================================================
 # Helpers
 # ============================================================================
+
 
 def _simple_df():
     """Small hand-constructed dataset with ASYMMETRIC variances.
@@ -34,11 +33,13 @@ def _simple_df():
     Asymmetric group sizes (3 vs 4) and different variances ensure that
     pooled-SD, VR, and SMD computations are non-trivially tested.
     """
-    return pl.DataFrame({
-        "T": [1, 1, 1, 0, 0, 0, 0],
-        "x1": [2.0, 4.0, 6.0, 1.0, 2.0, 5.0, 10.0],
-        "x2": [10.0, 20.0, 30.0, 12.0, 18.0, 24.0, 30.0],
-    })
+    return pl.DataFrame(
+        {
+            "T": [1, 1, 1, 0, 0, 0, 0],
+            "x1": [2.0, 4.0, 6.0, 1.0, 2.0, 5.0, 10.0],
+            "x2": [10.0, 20.0, 30.0, 12.0, 18.0, 24.0, 30.0],
+        }
+    )
 
 
 def _bessel_var(values):
@@ -61,14 +62,15 @@ def _weighted_var_reliability(values, weights):
     """
     wm = _weighted_mean(values, weights)
     v1 = sum(weights)
-    v2 = sum(w ** 2 for w in weights)
+    v2 = sum(w**2 for w in weights)
     m2 = sum(w * (x - wm) ** 2 for x, w in zip(values, weights))
-    return m2 * v1 / (v1 ** 2 - v2)
+    return m2 * v1 / (v1**2 - v2)
 
 
 # ============================================================================
 # TASK-BAL-12: Core tests
 # ============================================================================
+
 
 class TestBalanceBasic:
     """Basic smoke tests for balance_check."""
@@ -93,10 +95,12 @@ class TestBalanceBasic:
 
     def test_sample_sizes(self):
         """n_treated and n_control match expected counts."""
-        df = pl.DataFrame({
-            "T": [1] * 7 + [0] * 13,
-            "x": list(range(20)),
-        }).cast({"x": pl.Float64})
+        df = pl.DataFrame(
+            {
+                "T": [1] * 7 + [0] * 13,
+                "x": list(range(20)),
+            }
+        ).cast({"x": pl.Float64})
         result = causers.balance_check(df, "T", "x")
 
         assert result.n_treated == 7
@@ -122,8 +126,11 @@ class TestBalanceBasic:
         """Explicit treatment_value=1, control_value=0."""
         df = _simple_df()
         result = causers.balance_check(
-            df, "T", ["x1", "x2"],
-            treatment_value=1, control_value=0,
+            df,
+            "T",
+            ["x1", "x2"],
+            treatment_value=1,
+            control_value=0,
         )
         assert result.n_treated == 3
         assert result.n_control == 4
@@ -169,7 +176,9 @@ class TestBalanceMoments:
 
         # Verify expected values themselves
         assert abs(var_t_x1 - 4.0) < 1e-10
-        assert abs(var_c_x1 - 49.0 / 3.0) < 1e-10  # (1-4.5)^2+(2-4.5)^2+(5-4.5)^2+(10-4.5)^2 = 49, /3
+        assert (
+            abs(var_c_x1 - 49.0 / 3.0) < 1e-10
+        )  # (1-4.5)^2+(2-4.5)^2+(5-4.5)^2+(10-4.5)^2 = 49, /3
 
         # Verify results match
         assert abs(result.var_treated["x1"] - var_t_x1) < 1e-10
@@ -228,7 +237,7 @@ class TestBalanceMetrics:
         df = _simple_df()
         result = causers.balance_check(df, "T", ["x1"])
 
-        var_t = _bessel_var([2.0, 4.0, 6.0])       # 4.0
+        var_t = _bessel_var([2.0, 4.0, 6.0])  # 4.0
         var_c = _bessel_var([1.0, 2.0, 5.0, 10.0])  # 49/3 ≈ 16.333
 
         expected_vr = var_t / var_c  # ≈ 0.2449
@@ -239,18 +248,55 @@ class TestBalanceMetrics:
         """SMD preserves sign: positive when treated > control, negative otherwise."""
         # Construct data where treated mean > control for x1,
         # treated mean < control for x2
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "x1": [10.0, 11.0, 12.0, 13.0, 14.0,
-                   10.0, 11.0, 12.0, 13.0, 14.0,
-                   1.0, 2.0, 3.0, 4.0, 5.0,
-                   1.0, 2.0, 3.0, 4.0, 5.0],
-            "x2": [1.0, 2.0, 3.0, 4.0, 5.0,
-                   1.0, 2.0, 3.0, 4.0, 5.0,
-                   10.0, 11.0, 12.0, 13.0, 14.0,
-                   10.0, 11.0, 12.0, 13.0, 14.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "x1": [
+                    10.0,
+                    11.0,
+                    12.0,
+                    13.0,
+                    14.0,
+                    10.0,
+                    11.0,
+                    12.0,
+                    13.0,
+                    14.0,
+                    1.0,
+                    2.0,
+                    3.0,
+                    4.0,
+                    5.0,
+                    1.0,
+                    2.0,
+                    3.0,
+                    4.0,
+                    5.0,
+                ],
+                "x2": [
+                    1.0,
+                    2.0,
+                    3.0,
+                    4.0,
+                    5.0,
+                    1.0,
+                    2.0,
+                    3.0,
+                    4.0,
+                    5.0,
+                    10.0,
+                    11.0,
+                    12.0,
+                    13.0,
+                    14.0,
+                    10.0,
+                    11.0,
+                    12.0,
+                    13.0,
+                    14.0,
+                ],
+            }
+        )
         result = causers.balance_check(df, "T", ["x1", "x2"])
 
         assert result.smd["x1"] > 0
@@ -270,8 +316,13 @@ class TestBalanceResult:
 
         assert isinstance(summary, pl.DataFrame)
         expected_cols = {
-            "covariate", "mean_treated", "mean_control",
-            "sd_treated", "sd_control", "smd", "variance_ratio",
+            "covariate",
+            "mean_treated",
+            "mean_control",
+            "sd_treated",
+            "sd_control",
+            "smd",
+            "variance_ratio",
         }
         assert set(summary.columns) == expected_cols
         assert len(summary) == 2
@@ -290,18 +341,55 @@ class TestBalanceResult:
         """
         # x1: treated mean=10, control mean=0 (large SMD)
         # x2: treated mean=5, control mean=5 (SMD ≈ 0)
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "x1": [9.0, 10.0, 11.0, 9.5, 10.5,
-                   9.0, 10.0, 11.0, 9.5, 10.5,
-                   -1.0, 0.0, 1.0, -0.5, 0.5,
-                   -1.0, 0.0, 1.0, -0.5, 0.5],
-            "x2": [4.0, 5.0, 6.0, 4.5, 5.5,
-                   4.0, 5.0, 6.0, 4.5, 5.5,
-                   4.0, 5.0, 6.0, 4.5, 5.5,
-                   4.0, 5.0, 6.0, 4.5, 5.5],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "x1": [
+                    9.0,
+                    10.0,
+                    11.0,
+                    9.5,
+                    10.5,
+                    9.0,
+                    10.0,
+                    11.0,
+                    9.5,
+                    10.5,
+                    -1.0,
+                    0.0,
+                    1.0,
+                    -0.5,
+                    0.5,
+                    -1.0,
+                    0.0,
+                    1.0,
+                    -0.5,
+                    0.5,
+                ],
+                "x2": [
+                    4.0,
+                    5.0,
+                    6.0,
+                    4.5,
+                    5.5,
+                    4.0,
+                    5.0,
+                    6.0,
+                    4.5,
+                    5.5,
+                    4.0,
+                    5.0,
+                    6.0,
+                    4.5,
+                    5.5,
+                    4.0,
+                    5.0,
+                    6.0,
+                    4.5,
+                    5.5,
+                ],
+            }
+        )
         result = causers.balance_check(df, "T", ["x1", "x2"])
 
         # x1 has large SMD, x2 has near-zero SMD
@@ -320,9 +408,15 @@ class TestBalanceResult:
 
         assert isinstance(full, pl.DataFrame)
         expected_cols = {
-            "covariate", "mean_treated", "mean_control",
-            "var_treated", "var_control", "sd_treated", "sd_control",
-            "smd", "variance_ratio",
+            "covariate",
+            "mean_treated",
+            "mean_control",
+            "var_treated",
+            "var_control",
+            "sd_treated",
+            "sd_control",
+            "smd",
+            "variance_ratio",
         }
         assert set(full.columns) == expected_cols
         assert len(full) == 2
@@ -345,11 +439,13 @@ class TestBalanceResult:
         control_x = [6.0, 7.0, 8.0, 9.0, 10.0]
         treated_w = [1.0, 1.0, 1.0, 1.0, 6.0]  # heavy weight on x=5
         control_w = [6.0, 1.0, 1.0, 1.0, 1.0]  # heavy weight on x=6
-        df = pl.DataFrame({
-            "T": [1] * 5 + [0] * 5,
-            "x": treated_x + control_x,
-            "w": treated_w + control_w,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 5 + [0] * 5,
+                "x": treated_x + control_x,
+                "w": treated_w + control_w,
+            }
+        )
         result = causers.balance_check(df, "T", "x", weights="w")
 
         assert result.is_weighted is True
@@ -370,8 +466,8 @@ class TestBalanceResult:
 
         # ESS = V1^2 / V2
         v1_t = sum(treated_w)  # 10
-        v2_t = sum(w ** 2 for w in treated_w)  # 1+1+1+1+36 = 40
-        expected_ess_t = v1_t ** 2 / v2_t  # 100/40 = 2.5
+        v2_t = sum(w**2 for w in treated_w)  # 1+1+1+1+36 = 40
+        expected_ess_t = v1_t**2 / v2_t  # 100/40 = 2.5
         assert abs(result.ess_treated - expected_ess_t) < 1e-6
 
     def test_weighted_uniform_weights(self):
@@ -380,11 +476,13 @@ class TestBalanceResult:
         n = 50
         t = np.array([1] * 25 + [0] * 25)
         x1 = np.random.randn(n)
-        df = pl.DataFrame({
-            "T": t.tolist(),
-            "x1": x1.tolist(),
-            "w": [1.0] * n,
-        })
+        df = pl.DataFrame(
+            {
+                "T": t.tolist(),
+                "x1": x1.tolist(),
+                "w": [1.0] * n,
+            }
+        )
 
         result_uw = causers.balance_check(df, "T", "x1")
         result_w = causers.balance_check(df, "T", "x1", weights="w")
@@ -408,11 +506,13 @@ class TestBalanceResult:
         control_x = [0.0, 10.0]
         treated_w = [9.0, 1.0]  # heavy weight on 0 -> weighted var much smaller
         control_w = [1.0, 1.0]
-        df = pl.DataFrame({
-            "T": [1, 1, 0, 0],
-            "x": treated_x + control_x,
-            "w": treated_w + control_w,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 0, 0],
+                "x": treated_x + control_x,
+                "w": treated_w + control_w,
+            }
+        )
         result = causers.balance_check(df, "T", "x", weights="w")
 
         # Unweighted variances (Bessel): both groups = ((0-5)^2 + (10-5)^2)/1 = 50
@@ -432,6 +532,7 @@ class TestBalanceResult:
 # ============================================================================
 # TASK-BAL-13: Validation error tests
 # ============================================================================
+
 
 class TestBalanceValidation:
     """All should raise ValueError (or similar)."""
@@ -456,19 +557,23 @@ class TestBalanceValidation:
 
     def test_multi_valued_treatment(self):
         """Treatment column with 3 unique values and no explicit values -> error."""
-        df = pl.DataFrame({
-            "T": [0, 1, 2, 0, 1, 2],
-            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [0, 1, 2, 0, 1, 2],
+                "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            }
+        )
         with pytest.raises((ValueError, Exception)):
             causers.balance_check(df, "T", ["x1"])
 
     def test_empty_dataframe(self):
         """Empty DataFrame raises an error."""
-        df = pl.DataFrame({
-            "T": pl.Series([], dtype=pl.Int64),
-            "x1": pl.Series([], dtype=pl.Float64),
-        })
+        df = pl.DataFrame(
+            {
+                "T": pl.Series([], dtype=pl.Int64),
+                "x1": pl.Series([], dtype=pl.Float64),
+            }
+        )
         with pytest.raises(Exception):
             causers.balance_check(df, "T", ["x1"])
 
@@ -476,6 +581,7 @@ class TestBalanceValidation:
 # ============================================================================
 # TASK-BAL-14: Edge cases and warning tests
 # ============================================================================
+
 
 class TestBalanceEdgeCases:
     """Edge case tests for balance_check."""
@@ -487,10 +593,12 @@ class TestBalanceEdgeCases:
         Control proportions: 1/5 = 0.2
         Variances are p*(1-p) with Bessel correction.
         """
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
-            "bin_cov": [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+                "bin_cov": [1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            }
+        )
         result = causers.balance_check(df, "T", "bin_cov")
 
         # Treated: mean=0.6, var = (0.16+0.36+0.16+0.16+0.36)/4 = 0.3
@@ -510,11 +618,12 @@ class TestBalanceEdgeCases:
 
     def test_boolean_treatment(self):
         """Boolean True/False treatment column works (cast to int first)."""
-        df = pl.DataFrame({
-            "T": [True, True, True, True, True,
-                  False, False, False, False, False],
-            "x1": [float(i) for i in range(10)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [True, True, True, True, True, False, False, False, False, False],
+                "x1": [float(i) for i in range(10)],
+            }
+        )
         # Boolean columns need to be cast to int for the Rust side
         df = df.with_columns(pl.col("T").cast(pl.Int64))
         result = causers.balance_check(df, "T", "x1")
@@ -529,10 +638,12 @@ class TestBalanceEdgeCases:
         # Randomize treatment so both groups are from the same distribution
         t = np.random.choice([0, 1], size=n)
         x = np.random.randn(n)
-        df = pl.DataFrame({
-            "T": t.tolist(),
-            "x": x.tolist(),
-        })
+        df = pl.DataFrame(
+            {
+                "T": t.tolist(),
+                "x": x.tolist(),
+            }
+        )
 
         result = causers.balance_check(df, "T", "x")
         # With N=10000 and random assignment, |SMD| should be very small
@@ -562,10 +673,12 @@ class TestBalanceEdgeCases:
         n_t, n_c = 90, 10
         treated_x = np.random.normal(5.0, 1.0, n_t)
         control_x = np.random.normal(3.0, 2.0, n_c)
-        df = pl.DataFrame({
-            "T": [1] * n_t + [0] * n_c,
-            "x": treated_x.tolist() + control_x.tolist(),
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * n_t + [0] * n_c,
+                "x": treated_x.tolist() + control_x.tolist(),
+            }
+        )
         result = causers.balance_check(df, "T", "x")
 
         # Means should be near 5.0 and 3.0
@@ -587,10 +700,12 @@ class TestBalanceWarnings:
         np.random.seed(111)
         treated_x = (100.0 + np.random.randn(10)).tolist()
         control_x = (0.0 + np.random.randn(10)).tolist()
-        df = pl.DataFrame({
-            "T": [1] * 10 + [0] * 10,
-            "x": treated_x + control_x,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 10 + [0] * 10,
+                "x": treated_x + control_x,
+            }
+        )
         with pytest.warns(UserWarning, match="Large imbalance detected for covariate"):
             causers.balance_check(df, "T", "x")
 
@@ -598,32 +713,55 @@ class TestBalanceWarnings:
         """One group has much larger variance triggers VR warning."""
         # Treated: tight around 50 (var ≈ 0.003), Control: spread (var ≈ 2778)
         # Same mean so SMD is small -> isolates VR warning
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            "x": [5.0, 5.1, 5.0, 5.1, 5.0,
-                  5.1, 5.0, 5.1, 5.0, 5.1,
-                  0.0, 100.0, 0.0, 100.0, 0.0,
-                  100.0, 0.0, 100.0, 0.0, 100.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "x": [
+                    5.0,
+                    5.1,
+                    5.0,
+                    5.1,
+                    5.0,
+                    5.1,
+                    5.0,
+                    5.1,
+                    5.0,
+                    5.1,
+                    0.0,
+                    100.0,
+                    0.0,
+                    100.0,
+                    0.0,
+                    100.0,
+                    0.0,
+                    100.0,
+                    0.0,
+                    100.0,
+                ],
+            }
+        )
         with pytest.warns(UserWarning, match="Extreme variance ratio for covariate"):
             causers.balance_check(df, "T", "x")
 
     def test_small_treatment_group_warning(self):
         """Only 3 treated observations triggers small treatment group warning."""
-        df = pl.DataFrame({
-            "T": [1, 1, 1] + [0] * 50,
-            "x": [float(i) for i in range(53)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1] + [0] * 50,
+                "x": [float(i) for i in range(53)],
+            }
+        )
         with pytest.warns(UserWarning, match="Small treatment group"):
             causers.balance_check(df, "T", "x")
 
     def test_small_control_group_warning(self):
         """Only 3 control observations triggers small control group warning."""
-        df = pl.DataFrame({
-            "T": [1] * 50 + [0, 0, 0],
-            "x": [float(i) for i in range(53)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 50 + [0, 0, 0],
+                "x": [float(i) for i in range(53)],
+            }
+        )
         with pytest.warns(UserWarning, match="Small control group"):
             causers.balance_check(df, "T", "x")
 
@@ -635,10 +773,12 @@ class TestBalanceWarnings:
         """
         # Interleave identical values into both groups
         vals = list(range(50))
-        df = pl.DataFrame({
-            "T": [1] * 50 + [0] * 50,
-            "x": [float(v) for v in vals] + [float(v) for v in vals],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 50 + [0] * 50,
+                "x": [float(v) for v in vals] + [float(v) for v in vals],
+            }
+        )
         with warnings.catch_warnings():
             warnings.simplefilter("error", UserWarning)
             causers.balance_check(df, "T", "x")
@@ -654,10 +794,12 @@ class TestBalanceZeroVariance:
 
     def test_zero_variance_both_groups_equal_means(self):
         """FR-BAL-59: Zero var in both groups + equal means -> SMD = 0."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 40,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 40,
+            }
+        )
         result = causers.balance_check(df, "T", "x")
         assert result.smd["x"] == 0.0
         assert result.var_treated["x"] == 0.0
@@ -665,28 +807,34 @@ class TestBalanceZeroVariance:
 
     def test_zero_variance_both_groups_different_means(self):
         """FR-BAL-60: Zero var in both groups + different means -> SMD = NaN."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 20 + [3.0] * 20,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 20 + [3.0] * 20,
+            }
+        )
         result = causers.balance_check(df, "T", "x")
         assert math.isnan(result.smd["x"])
 
     def test_zero_variance_one_group_vr(self):
         """FR-BAL-61: Zero var in treated -> VR = 0; zero var in control -> VR = inf."""
         # Zero var in treated
-        df_t = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 20 + [float(i) for i in range(20)],
-        })
+        df_t = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 20 + [float(i) for i in range(20)],
+            }
+        )
         result_t = causers.balance_check(df_t, "T", "x")
         assert result_t.variance_ratio["x"] == 0.0
 
         # Zero var in control
-        df_c = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [float(i) for i in range(20)] + [5.0] * 20,
-        })
+        df_c = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [float(i) for i in range(20)] + [5.0] * 20,
+            }
+        )
         result_c = causers.balance_check(df_c, "T", "x")
         assert math.isinf(result_c.variance_ratio["x"])
 
@@ -696,30 +844,36 @@ class TestBalanceNullHandling:
 
     def test_null_in_covariate_raises(self):
         """FR-BAL-56: Null values in covariate -> ValueError."""
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
-            "x": [1.0, 2.0, None, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+                "x": [1.0, 2.0, None, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+            }
+        )
         with pytest.raises(Exception):
             causers.balance_check(df, "T", "x")
 
     def test_null_in_weights_raises(self):
         """FR-BAL-57a: Null values in weights -> error."""
-        df = pl.DataFrame({
-            "T": [1, 1, 0, 0],
-            "x": [1.0, 2.0, 3.0, 4.0],
-            "w": [1.0, None, 1.0, 1.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 0, 0],
+                "x": [1.0, 2.0, 3.0, 4.0],
+                "w": [1.0, None, 1.0, 1.0],
+            }
+        )
         with pytest.raises(Exception):
             causers.balance_check(df, "T", "x", weights="w")
 
     def test_negative_weights_raises(self):
         """FR-BAL-57: Negative weights -> error."""
-        df = pl.DataFrame({
-            "T": [1, 1, 0, 0],
-            "x": [1.0, 2.0, 3.0, 4.0],
-            "w": [1.0, -1.0, 1.0, 1.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 0, 0],
+                "x": [1.0, 2.0, 3.0, 4.0],
+                "w": [1.0, -1.0, 1.0, 1.0],
+            }
+        )
         with pytest.raises(Exception):
             causers.balance_check(df, "T", "x", weights="w")
 
@@ -729,10 +883,12 @@ class TestBalanceImmutability:
 
     def test_input_not_modified(self):
         """FR-BAL-70: balance_check does not modify the input DataFrame."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [float(i) for i in range(40)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [float(i) for i in range(40)],
+            }
+        )
         original_hash = hash(df.to_pandas().to_csv())
         causers.balance_check(df, "T", "x")
         after_hash = hash(df.to_pandas().to_csv())
@@ -748,14 +904,16 @@ class TestBalanceDefaultThreshold:
         # and another is near zero
         np.random.seed(42)
         n = 200
-        df = pl.DataFrame({
-            "T": [1] * 100 + [0] * 100,
-            # x1: treated ~= 0.15 higher than control -> SMD ~ 0.15
-            "x1": np.random.normal(0.15, 1.0, 100).tolist()
-                  + np.random.normal(0.0, 1.0, 100).tolist(),
-            # x2: same distribution -> SMD ~ 0
-            "x2": np.random.normal(0.0, 1.0, n).tolist(),
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 100 + [0] * 100,
+                # x1: treated ~= 0.15 higher than control -> SMD ~ 0.15
+                "x1": np.random.normal(0.15, 1.0, 100).tolist()
+                + np.random.normal(0.0, 1.0, 100).tolist(),
+                # x2: same distribution -> SMD ~ 0
+                "x2": np.random.normal(0.0, 1.0, n).tolist(),
+            }
+        )
         result = causers.balance_check(df, "T", ["x1", "x2"])
 
         # Call without threshold argument
@@ -785,12 +943,13 @@ class TestBalanceLowESSWarning:
     def test_low_ess_warning(self):
         """FR-BAL-68: Low ESS in treatment triggers warning."""
         # One observation dominates -> ESS near 1
-        df = pl.DataFrame({
-            "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
-            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
-            "w": [100.0, 0.01, 0.01, 0.01, 0.01,
-                  0.01, 0.01, 0.01, 0.01, 100.0],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+                "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
+                "w": [100.0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 100.0],
+            }
+        )
         with pytest.warns(UserWarning, match="Low effective sample size"):
             causers.balance_check(df, "T", "x", weights="w")
 
@@ -800,10 +959,12 @@ class TestBalanceSingleObservationGroup:
 
     def test_single_treated_observation(self):
         """Single treated observation: variance should be NaN or zero, no crash."""
-        df = pl.DataFrame({
-            "T": [1] + [0] * 20,
-            "x": [5.0] + [float(i) for i in range(20)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] + [0] * 20,
+                "x": [5.0] + [float(i) for i in range(20)],
+            }
+        )
         # Should not crash -- behavior for n=1 variance (Bessel) is degenerate
         # but function should handle it gracefully
         result = causers.balance_check(df, "T", "x")
@@ -821,10 +982,12 @@ class TestZeroVarianceWarning:
 
     def test_zero_var_treated_warning(self):
         """Zero variance in treatment group emits warning."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 20 + [float(i) for i in range(20)],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 20 + [float(i) for i in range(20)],
+            }
+        )
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             causers.balance_check(df, "T", "x")
@@ -833,10 +996,12 @@ class TestZeroVarianceWarning:
 
     def test_zero_var_control_warning(self):
         """Zero variance in control group emits warning."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [float(i) for i in range(20)] + [3.0] * 20,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [float(i) for i in range(20)] + [3.0] * 20,
+            }
+        )
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             causers.balance_check(df, "T", "x")
@@ -845,10 +1010,12 @@ class TestZeroVarianceWarning:
 
     def test_no_zero_var_warning_when_both_zero(self):
         """No zero-variance warning when BOTH groups have zero variance."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 40,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 40,
+            }
+        )
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             causers.balance_check(df, "T", "x")
@@ -866,11 +1033,13 @@ class TestImbalancedNaN:
 
     def test_nan_smd_excluded(self):
         """Covariates with NaN SMD should not appear in imbalanced()."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x_nan": [5.0] * 20 + [3.0] * 20,  # zero var both, diff means -> NaN SMD
-            "x_ok": list(range(20)) + list(range(20, 40)),
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x_nan": [5.0] * 20 + [3.0] * 20,  # zero var both, diff means -> NaN SMD
+                "x_ok": list(range(20)) + list(range(20, 40)),
+            }
+        )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = causers.balance_check(df, "T", ["x_nan", "x_ok"])
@@ -880,18 +1049,19 @@ class TestImbalancedNaN:
         assert "x_ok" in imb
 
 
-
 class TestNaNWeightedVarianceWarning:
     """Test FR-BAL-69a: warn when weighted variance is numerically unstable."""
 
     def test_nan_weighted_variance_warning(self):
         """ESS ≈ 1 triggers NaN variance and warning."""
         # One observation dominates each group so V1^2 ≈ V2 → NaN variance
-        df = pl.DataFrame({
-            "T": [1, 1, 0, 0],
-            "x": [1.0, 2.0, 3.0, 4.0],
-            "w": [1e12, 1e-12, 1e12, 1e-12],
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1, 1, 0, 0],
+                "x": [1.0, 2.0, 3.0, 4.0],
+                "w": [1e12, 1e-12, 1e12, 1e-12],
+            }
+        )
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
             causers.balance_check(df, "T", "x", weights="w")
@@ -909,10 +1079,12 @@ class TestBothZeroVR:
 
     def test_both_zero_vr_is_nan(self):
         """S6: Both groups zero variance yields NaN variance ratio."""
-        df = pl.DataFrame({
-            "T": [1] * 20 + [0] * 20,
-            "x": [5.0] * 40,
-        })
+        df = pl.DataFrame(
+            {
+                "T": [1] * 20 + [0] * 20,
+                "x": [5.0] * 40,
+            }
+        )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             result = causers.balance_check(df, "T", "x")
