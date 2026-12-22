@@ -40,6 +40,7 @@ mod synth_control;
 // ============================================================================
 // Local Module Imports
 // ============================================================================
+use balance::{BalanceError, BalanceResult, CovariateType};
 use cluster::{
     build_cluster_indices, compute_cluster_se_analytical_faer, compute_cluster_se_bootstrap_faer,
     BootstrapWeightType, ClusterError, ClusterInfo,
@@ -54,7 +55,6 @@ use logistic::{
     compute_hc3_logistic_faer, compute_logistic_mle, compute_null_log_likelihood,
     compute_pseudo_r_squared, LogisticError, LogisticRegressionResult,
 };
-use balance::{BalanceError, BalanceResult, CovariateType};
 use sdid::{synthetic_did_impl, SyntheticDIDResult};
 use stats::LinearRegressionResult;
 use synth_control::{
@@ -2537,13 +2537,13 @@ fn balance_check_impl(
             .str()
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
 
-        let col_values_owned: Vec<Option<String>> =
-            str_ca.iter().map(|opt| opt.map(|s| s.to_string())).collect();
-
-        let col_values_ref: Vec<Option<&str>> = col_values_owned
+        let col_values_owned: Vec<Option<String>> = str_ca
             .iter()
-            .map(|opt| opt.as_deref())
+            .map(|opt| opt.map(|s| s.to_string()))
             .collect();
+
+        let col_values_ref: Vec<Option<&str>> =
+            col_values_owned.iter().map(|opt| opt.as_deref()).collect();
 
         let (mask, nt, nc) = balance::identify_groups_str(&col_values_ref, tv, cv)
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
@@ -2640,8 +2640,7 @@ fn balance_check_impl(
                     .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
                 let all_values: Vec<f64> = ca.into_no_null_iter().collect();
                 // Filter to included observations
-                let filtered: Vec<f64> =
-                    included_indices.iter().map(|&i| all_values[i]).collect();
+                let filtered: Vec<f64> = included_indices.iter().map(|&i| all_values[i]).collect();
                 covariate_data.push((col_name.clone(), filtered));
             }
             CovariateType::Boolean => {
@@ -2650,8 +2649,7 @@ fn balance_check_impl(
                     .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
                 let all_bools: Vec<bool> = ca.no_null_iter().collect();
                 let all_f64 = balance::boolean_to_numeric(&all_bools);
-                let filtered: Vec<f64> =
-                    included_indices.iter().map(|&i| all_f64[i]).collect();
+                let filtered: Vec<f64> = included_indices.iter().map(|&i| all_f64[i]).collect();
                 covariate_data.push((col_name.clone(), filtered));
             }
             CovariateType::Categorical => {
