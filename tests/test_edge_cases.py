@@ -12,6 +12,8 @@ import polars as pl
 import pytest
 from causers import LinearRegressionResult, linear_regression
 
+del warnings, LinearRegressionResult
+
 
 class TestEdgeCases:
     """Test suite for edge cases and boundary conditions."""

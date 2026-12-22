@@ -50,6 +50,8 @@ from causers._pandas_compat import (
     validate_pandas_dataframe,
 )
 
+del PANDAS_AVAILABLE
+
 if MYPY:
     # List inputs supported by pandas but missing from pandas-stubs.
     def _sparse_array(data: list[float]) -> pd.arrays.SparseArray: ...

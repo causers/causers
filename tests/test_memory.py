@@ -17,6 +17,8 @@ import pytest
 # Local imports
 from causers import linear_regression
 
+del sys
+
 
 def get_dataframe_memory(df):
     """Calculate the memory usage of a Polars DataFrame.

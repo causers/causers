@@ -7,6 +7,8 @@ import polars as pl
 import pytest
 from causers import SyntheticDIDResult, synthetic_did
 
+del causers
+
 # ============================================================================
 # Helper Functions
 # ============================================================================

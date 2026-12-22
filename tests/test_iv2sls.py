@@ -570,6 +570,7 @@ class TestPandasCompat:
         pytest.importorskip("pandas")
         import pandas as pd
 
+        del pd
         df_pandas = iv_data_simple.to_pandas()
 
         result = causers.two_stage_least_squares(

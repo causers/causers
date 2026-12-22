@@ -22,6 +22,8 @@ import polars as pl
 import pytest
 from causers import SyntheticControlResult, synthetic_control
 
+del causers
+
 MYPY = False
 
 
@@ -991,6 +993,7 @@ class TestPysynconParityDirect:
         """Helper to prepare pysyncon matrices from pandas DataFrame."""
         import pandas as pd
 
+        del pd
         # Pre-period outcomes for controls
         z0_pre = df_pandas[(df_pandas["unit"] > 0) & (df_pandas["time"] < n_pre)].pivot(
             index="time", columns="unit", values="y"
@@ -1018,6 +1021,7 @@ class TestPysynconParityDirect:
         _pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
 
+        del pd
         if MYPY:
             from benchmark_performance import _Synth as Synth
         else:
@@ -1083,6 +1087,7 @@ class TestPysynconParityDirect:
         _pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
 
+        del pd
         if MYPY:
             from benchmark_performance import _Synth as Synth
         else:
@@ -1136,6 +1141,7 @@ class TestPysynconParityDirect:
         _pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
 
+        del pd
         if MYPY:
             from benchmark_performance import _AugSynth as AugSynth
             from benchmark_performance import _Dataprep as Dataprep
@@ -1207,6 +1213,7 @@ class TestPysynconParityDirect:
         _pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
 
+        del pd
         if MYPY:
             from benchmark_performance import _PenalizedSynth as PenalizedSynth
         else:

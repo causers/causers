@@ -15,6 +15,7 @@ try:
     from hypothesis import strategies as st
     from hypothesis.extra import numpy as npst
 
+    del npst
     HYPOTHESIS_AVAILABLE = True
 except ImportError:
     HYPOTHESIS_AVAILABLE = False

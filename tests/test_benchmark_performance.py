@@ -1381,6 +1381,7 @@ def benchmark_synthetic_control() -> "list[_SCResult]":
 
     import pandas as pd
 
+    del pd
     print("\n" + "=" * 80)
     print("SYNTHETIC CONTROL: causers vs pysyncon")
     print("=" * 80)
@@ -2043,6 +2044,7 @@ def test_synthetic_control_benchmark_all_methods():
             from benchmark_performance import _Synth as Synth
         else:
             from pysyncon import AugSynth, PenalizedSynth, Synth
+        del AugSynth, PenalizedSynth, Synth
         has_pysyncon = True
     except ImportError:
         has_pysyncon = False
@@ -2912,6 +2914,7 @@ def test_iv2sls_100k_under_50ms():
     import pytest
     from causers import two_stage_least_squares
 
+    del pytest
     # Generate data
     df = generate_iv_benchmark_data(n_obs=100_000)
     z_cols = ["z0", "z1", "z2"]
@@ -2944,6 +2947,7 @@ def test_iv2sls_1m_under_500ms():
     import pytest
     from causers import two_stage_least_squares
 
+    del pytest
     # Generate data
     df = generate_iv_benchmark_data(n_obs=1_000_000)
     z_cols = ["z0", "z1", "z2"]
