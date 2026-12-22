@@ -267,7 +267,12 @@ def linear_regression(
         - intercept : float or None
             Intercept term (None if include_intercept=False or fixed_effects used)
         - r_squared : float
-            Coefficient of determination (R²) using original y
+            Overall R² uses centered original y, even without an intercept,
+            and can be negative. If all original y values are finite and
+            exactly equal, successful fits report 0.0 by convention for
+            backward compatibility, including fixed-effects and no-intercept
+            fits. Zero centered variation makes R² undefined even for
+            perfect predictions.
         - n_samples : int
             Number of samples used in the regression
         - slope : float or None

@@ -47,6 +47,19 @@ class TestLinearRegression:
         assert abs(result.r_squared - 1.0) < 1e-10
         assert result.n_samples == 5
 
+    @pytest.mark.parametrize("offset, scale", [(0.0, 1.0), (1.0, 2**-40), (2.0**40, 1.0)])
+    def test_r_squared_with_real_variation(self, offset, scale):
+        y = [offset + scale * v for v in (-3, -1, 1, 3)]
+        df = pl.DataFrame({"x": [-1.0, -1.0, 1.0, 1.0], "y": y})
+        result = linear_regression(df, "x", "y")
+        # Residual and centered total sums of squares are 4 and 20 times scale².
+        assert result.r_squared == pytest.approx(0.8, abs=1e-12)
+
+    def test_negative_centered_r_squared_without_intercept(self):
+        df = pl.DataFrame({"x": [-1.0, 0.0, 1.0], "y": [2.0, 1.0, 2.0]})
+        result = linear_regression(df, "x", "y", include_intercept=False)
+        assert result.r_squared == pytest.approx(-12.5, abs=1e-12)
+
     def test_linear_with_intercept(self):
         """Test regression with non-zero intercept."""
         df = pl.DataFrame(

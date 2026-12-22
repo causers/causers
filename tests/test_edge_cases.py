@@ -95,7 +95,16 @@ class TestEdgeCases:
         assert abs(result.slope - 0.0) < 1e-10
         assert abs(result.intercept - 5.0) < 1e-10
         assert result.n_samples == 4
-        # R² is 1.0 when y is perfectly predicted (even if constant)
+        assert result.r_squared == 0.0
+
+    def test_constant_y_rounded_mean(self):
+        df = pl.DataFrame({"x": [0.0, 0.0, 0.0, 3.0, 3.0], "y": [58.55112819367977] * 5})
+        assert linear_regression(df, "x", "y").r_squared == 0.0
+
+    def test_constant_y_without_intercept(self):
+        df = pl.DataFrame({"x": [-1.0, 0.0, 1.0], "y": [2.0] * 3})
+        result = linear_regression(df, "x", "y", include_intercept=False)
+        assert result.r_squared == 0.0
 
     def test_nan_values_in_x(self):
         """Test handling of NaN values in x column.
