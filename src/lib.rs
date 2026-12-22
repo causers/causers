@@ -133,7 +133,7 @@ fn extract_f64_column(df: &PyDataFrame, col_name: &str) -> PyResult<Vec<f64>> {
     let ca = series
         .f64()
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
-    let vec: Vec<f64> = ca.into_iter().map(|opt| opt.unwrap_or(f64::NAN)).collect();
+    let vec: Vec<f64> = ca.iter().map(|opt| opt.unwrap_or(f64::NAN)).collect();
     Ok(vec)
 }
 
@@ -209,7 +209,7 @@ where
         // For integer columns, create unique group encoding
         let mut mapping = HashMap::new();
         let mut next_id = 0usize;
-        ca.into_iter()
+        ca.iter()
             .map(|opt| {
                 let val = opt.unwrap_or(0);
                 let id = *mapping.entry(val).or_insert_with(|| {
@@ -223,7 +223,7 @@ where
     } else if let Ok(ca) = series.i32() {
         let mut mapping = HashMap::new();
         let mut next_id = 0usize;
-        ca.into_iter()
+        ca.iter()
             .map(|opt| {
                 let val = opt.unwrap_or(0) as i64;
                 let id = *mapping.entry(val).or_insert_with(|| {
@@ -238,7 +238,7 @@ where
         // For float columns, cast to integer then encode
         let mut mapping = HashMap::new();
         let mut next_id = 0usize;
-        ca.into_iter()
+        ca.iter()
             .map(|opt| {
                 let val = opt.unwrap_or(0.0) as i64;
                 let id = *mapping.entry(val).or_insert_with(|| {
@@ -253,7 +253,7 @@ where
         // For string columns, create unique integer encoding
         let mut mapping = HashMap::new();
         let mut next_id = 0usize;
-        ca.into_iter()
+        ca.iter()
             .map(|opt| {
                 let s = opt.unwrap_or("");
                 let id = *mapping.entry(s.to_string()).or_insert_with(|| {
@@ -274,7 +274,7 @@ where
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
         let mut mapping = HashMap::new();
         let mut next_id = 0usize;
-        ca.into_iter()
+        ca.iter()
             .map(|opt| {
                 let s = opt.unwrap_or("");
                 let id = *mapping.entry(s.to_string()).or_insert_with(|| {
@@ -2648,7 +2648,7 @@ fn balance_check_impl(
                 let ca = series
                     .bool()
                     .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-                let all_bools: Vec<bool> = ca.into_no_null_iter().collect();
+                let all_bools: Vec<bool> = ca.no_null_iter().collect();
                 let all_f64 = balance::boolean_to_numeric(&all_bools);
                 let filtered: Vec<f64> =
                     included_indices.iter().map(|&i| all_f64[i]).collect();
@@ -2670,8 +2670,7 @@ fn balance_check_impl(
                 let ca = str_series
                     .str()
                     .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
-                let all_strings: Vec<&str> =
-                    ca.into_no_null_iter().collect();
+                let all_strings: Vec<&str> = ca.no_null_iter().collect();
 
                 // Filter to included observations
                 let filtered_strings: Vec<&str> =
