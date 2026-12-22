@@ -14,8 +14,13 @@ import pytest
 from causers import logistic_regression, LogisticRegressionResult
 
 # Conditional import for statsmodels (used in comparison tests)
+MYPY = False
 try:
-    import statsmodels.api as sm
+    if MYPY:
+        from benchmark_performance import _StatsModels
+        sm: _StatsModels
+    else:
+        import statsmodels.api as sm
     HAS_STATSMODELS = True
 except ImportError:
     HAS_STATSMODELS = False

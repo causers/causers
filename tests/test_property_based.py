@@ -10,43 +10,45 @@ import polars as pl
 import pytest
 
 try:
+    MYPY = False
     from hypothesis import assume, given, settings, strategies as st
     from hypothesis.extra import numpy as npst
     HYPOTHESIS_AVAILABLE = True
 except ImportError:
     HYPOTHESIS_AVAILABLE = False
     
-    # Define dummy decorators if hypothesis is not available
-    def given(*args, **kwargs):
-        """Dummy decorator for when hypothesis is not available."""
-        def decorator(func):
-            func.skip_hypothesis = True
-            return func
-        return decorator
-    
-    class st:
-        """Dummy strategies class for when hypothesis is not available."""
-        @staticmethod
-        def floats(*args, **kwargs):
-            pass
-        
-        @staticmethod
-        def integers(*args, **kwargs):
-            pass
-        
-        @staticmethod
-        def lists(*args, **kwargs):
-            pass
-        
-        @staticmethod
-        def tuples(*args, **kwargs):
-            pass
-    
-    def settings(*args, **kwargs):
-        """Dummy decorator for settings when hypothesis is not available."""
-        def decorator(func):
-            return func
-        return decorator
+    if not MYPY:
+        # Define dummy decorators if hypothesis is not available
+        def given(*args, **kwargs):
+            """Dummy decorator for when hypothesis is not available."""
+            def decorator(func):
+                func.skip_hypothesis = True
+                return func
+            return decorator
+
+        class st:
+            """Dummy strategies class for when hypothesis is not available."""
+            @staticmethod
+            def floats(*args, **kwargs):
+                pass
+
+            @staticmethod
+            def integers(*args, **kwargs):
+                pass
+
+            @staticmethod
+            def lists(*args, **kwargs):
+                pass
+
+            @staticmethod
+            def tuples(*args, **kwargs):
+                pass
+
+        def settings(*args, **kwargs):
+            """Dummy decorator for settings when hypothesis is not available."""
+            def decorator(func):
+                return func
+            return decorator
 
 # Local imports
 from causers import linear_regression

@@ -17,6 +17,10 @@ from numpy.testing import assert_allclose
 
 import causers
 
+MYPY = False
+if MYPY:
+    from benchmark_performance import _StatsModels
+
 
 # ============================================================================
 # Test Data Fixtures
@@ -968,7 +972,10 @@ class TestPrecisionVsStatsmodels:
             try:
                 # Alternative: compute manually from first stage regression
                 # First stage: D = gamma*Z + delta*X + error
-                import statsmodels.api as sm
+                if MYPY:
+                    sm: _StatsModels
+                else:
+                    import statsmodels.api as sm
                 first_stage_design = df[["z1", "z2", "x"]]
                 first_stage_design = sm.add_constant(first_stage_design)
                 first_stage_reg = sm.OLS(df["d"], first_stage_design).fit()
@@ -1068,7 +1075,10 @@ class TestPrecisionVsStatsmodels:
                 n = len(df)
                 
                 # Residualize D and Z w.r.t. exogenous controls
-                import statsmodels.api as sm
+                if MYPY:
+                    sm: _StatsModels
+                else:
+                    import statsmodels.api as sm
                 X = sm.add_constant(df[["x"]])
                 
                 d1_resid = sm.OLS(df["d1"], X).fit().resid

@@ -22,6 +22,114 @@ from typing import Any, Callable, Dict, List, Tuple
 import numpy as np
 import polars as pl
 
+# Mypy recognizes this sentinel without adding imports to the benchmark.
+MYPY = False
+if MYPY:
+    from typing import Literal, Protocol, TypeAlias, TypedDict, overload
+    from typing_extensions import Unpack
+
+    import pandas as pd
+    from numpy.typing import NDArray
+
+    class _SCResult(TypedDict):
+        Dataset: str
+        Method: str
+        Size: str
+        causers_ms: float
+        reference_ms: float | None
+        speedup: float | None
+        faster: bool | None
+
+    # Consumed interfaces of the untyped comparison libraries.
+    class _FTest:
+        fvalue: float
+
+    class _OLSResult:
+        bse: NDArray[np.float64]
+        def get_robustcov_results(self, *, cov_type: Literal['HC3']) -> '_OLSResult': ...
+
+    class _FrameResult:
+        resid: pd.Series[float]
+        def f_test(self, r_matrix: list[list[int]]) -> _FTest: ...
+
+    class _OLS:
+        def fit(self, *, cov_type: Literal['HC3', 'cluster'] = ..., cov_kwds: dict[str, NDArray[np.int64]] = ...) -> _OLSResult: ...
+
+    class _FrameOLS:
+        def fit(self) -> _FrameResult: ...
+
+    class _LogitResult:
+        params: NDArray[np.float64]
+        bse: NDArray[np.float64]
+        llf: float
+
+    class _FrameLogitResult:
+        params: pd.Series[float]
+        bse: pd.Series[float]
+        llf: float
+
+    class _Logit:
+        def fit(self, *, disp: int, cov_type: Literal['HC3', 'cluster'] = ..., cov_kwds: dict[str, NDArray[np.int64]] = ...) -> _LogitResult: ...
+
+    class _FrameLogit:
+        def fit(self, *, disp: int, cov_type: Literal['HC3'] = ...) -> _FrameLogitResult: ...
+
+    class _StatsModels(Protocol):
+        @overload
+        def add_constant(self, data: NDArray[np.float64]) -> NDArray[np.float64]: ...
+        @overload
+        def add_constant(self, data: pd.DataFrame) -> pd.DataFrame: ...
+        @overload
+        def OLS(self, endog: NDArray[np.float64], exog: NDArray[np.float64]) -> _OLS: ...
+        @overload
+        def OLS(self, endog: pd.Series[float], exog: pd.DataFrame) -> _FrameOLS: ...
+        @overload
+        def Logit(self, endog: NDArray[np.float64] | NDArray[np.int64], exog: NDArray[np.float64]) -> _Logit: ...
+        @overload
+        def Logit(self, endog: NDArray[np.float64] | NDArray[np.int64], exog: pd.DataFrame) -> _FrameLogit: ...
+
+    class _Panel:
+        def __init__(self, *, data: dict[str, pd.DataFrame]) -> None: ...
+
+    class _SDIDResult: ...
+
+    class _SDID:
+        def fit(self, panel: _Panel) -> _SDIDResult: ...
+
+    class _Dataprep:
+        def __init__(self, *, foo: pd.DataFrame, predictors: list[str], predictors_op: Literal['mean'], dependent: str, unit_variable: str, time_variable: str, treatment_identifier: int, controls_identifier: list[int], time_predictors_prior: list[int], time_optimize_ssr: list[int]) -> None: ...
+
+    class _ATT(TypedDict):
+        att: float
+        se: float
+
+    class _Weights:
+        values: NDArray[np.float64]
+
+    class _Outcomes(TypedDict):
+        Z0: pd.DataFrame
+        Z1: pd.Series[float]
+
+    class _Predictors(TypedDict):
+        X0: pd.DataFrame
+        X1: pd.Series[float]
+
+    class _Matrices(_Predictors, _Outcomes): ...
+
+    class _MatrixSynth:
+        def att(self, *, time_period: list[int], **outcomes: Unpack[_Outcomes]) -> _ATT: ...
+        def weights(self) -> _Weights: ...
+
+    class _Synth(_MatrixSynth):
+        def fit(self, **matrices: Unpack[_Matrices]) -> None: ...
+
+    class _PenalizedSynth(_MatrixSynth):
+        def fit(self, *, lambda_: float, **predictors: Unpack[_Predictors]) -> None: ...
+
+    class _AugSynth:
+        def fit(self, *, dataprep: _Dataprep, lambda_: float) -> None: ...
+        def att(self, *, time_period: list[int]) -> _ATT: ...
+
 
 # ============================================================
 # Constants
@@ -105,7 +213,7 @@ def generate_sdid_panel(
 ) -> pl.DataFrame:
     """Generate synthetic DID panel data in long format."""
     np.random.seed(seed)
-    data = {"unit": [], "time": [], "y": [], "treated": []}
+    data: dict[str, list[int | float]] = {"unit": [], "time": [], "y": [], "treated": []}
     
     for unit in range(n_units):
         is_treated = unit < n_treated
@@ -188,7 +296,7 @@ def generate_sc_panel(
     np.random.seed(seed)
     n_periods = n_pre + n_post
     
-    data = {"unit": [], "time": [], "y": [], "treated": []}
+    data: dict[str, list[int | float]] = {"unit": [], "time": [], "y": [], "treated": []}
     
     # Treated unit (unit 0)
     for t in range(n_periods):
@@ -261,7 +369,10 @@ def benchmark_linear_regression(sizes: Dict[str, int]) -> List[Dict[str, Any]]:
     from causers import linear_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
         HAS_STATSMODELS = True
     except ImportError:
         HAS_STATSMODELS = False
@@ -309,7 +420,10 @@ def benchmark_logistic_regression(sizes: Dict[str, int]) -> List[Dict[str, Any]]
     from causers import logistic_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
         HAS_STATSMODELS = True
     except ImportError:
         HAS_STATSMODELS = False
@@ -356,8 +470,12 @@ def benchmark_synthetic_did(sizes: Dict[str, Tuple[int, int, int, int]]) -> List
     from causers import synthetic_did
     
     try:
-        from azcausal.core.panel import Panel
-        from azcausal.estimators.panel.sdid import SDID
+        if MYPY:
+            Panel: TypeAlias = _Panel
+            SDID: TypeAlias = _SDID
+        else:
+            from azcausal.core.panel import Panel
+            from azcausal.estimators.panel.sdid import SDID
         HAS_AZCAUSAL = True
     except ImportError:
         HAS_AZCAUSAL = False
@@ -408,7 +526,7 @@ def benchmark_synthetic_did(sizes: Dict[str, Tuple[int, int, int, int]]) -> List
 
 def benchmark_synthetic_control(
     sizes: Dict[str, Tuple[int, int, int]]
-) -> List[Dict[str, Any]]:
+) -> 'list[_SCResult]':
     """Benchmark synthetic_control vs pysyncon for all four method variants.
     
     Methods benchmarked:
@@ -427,7 +545,13 @@ def benchmark_synthetic_control(
     
     # Check if pysyncon is available
     try:
-        from pysyncon import Synth, PenalizedSynth, AugSynth, Dataprep
+        if MYPY:
+            Synth: TypeAlias = _Synth
+            PenalizedSynth: TypeAlias = _PenalizedSynth
+            AugSynth: TypeAlias = _AugSynth
+            Dataprep: TypeAlias = _Dataprep
+        else:
+            from pysyncon import Synth, PenalizedSynth, AugSynth, Dataprep
         HAS_PYSYNCON = True
     except ImportError:
         HAS_PYSYNCON = False
@@ -442,7 +566,7 @@ def benchmark_synthetic_control(
     # Note: robust SC is causers-only (pysyncon RobustSynth has bugs)
     methods = ["traditional", "penalized", "robust", "augmented"]
     
-    results = []
+    results: list[_SCResult] = []
     
     for size_name, (n_control, n_pre, n_post) in sizes.items():
         print(f"\n  Panel size: {n_control + 1} units × {n_pre + n_post} periods")
@@ -521,7 +645,7 @@ def benchmark_synthetic_control(
             # Calculate speedup and record result
             if ref_timing is not None:
                 speedup = ref_timing["median_ms"] / causers_timing["median_ms"]
-                result = {
+                result: _SCResult = {
                     "Dataset": f"{size_name}/{method}",
                     "Method": method,
                     "Size": size_name,
@@ -559,14 +683,15 @@ def print_summary(
     lr_results: List[Dict],
     logit_results: List[Dict],
     sdid_results: List[Dict],
-    sc_results: List[Dict] = None
+    sc_results: 'list[_SCResult] | None' = None
 ) -> bool:
     """Print summary table and return overall pass/fail."""
     print("\n" + "=" * 60)
     print("BENCHMARK SUMMARY")
     print("=" * 60)
     
-    all_results = []
+    r: dict[str, str | float | None] | _SCResult
+    all_results: list[dict[str, str | float | None] | _SCResult] = []
     
     if lr_results:
         print("\nLinear Regression:")

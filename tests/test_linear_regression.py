@@ -10,12 +10,18 @@ from numpy.testing import assert_allclose
 from causers import LinearRegressionResult, linear_regression
 
 # Optional statsmodels import for comparison tests
+MYPY = False
 try:
-    import statsmodels.api as sm
+    if MYPY:
+        from benchmark_performance import _StatsModels
+        sm: _StatsModels
+    else:
+        import statsmodels.api as sm
     HAS_STATSMODELS: bool = True
 except ImportError:
-    HAS_STATSMODELS: bool = False
-    sm = None
+    HAS_STATSMODELS = False
+    if not MYPY:
+        sm = None
 
 # Constants
 requires_statsmodels = pytest.mark.skipif(

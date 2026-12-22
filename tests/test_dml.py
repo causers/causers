@@ -6,6 +6,32 @@ import pytest
 
 import causers
 
+MYPY = False
+if MYPY:
+    from typing import Literal, TypeAlias, TypedDict
+    from numpy.typing import NDArray
+    from typing_extensions import Unpack
+
+    class _Features(TypedDict):
+        X: NDArray[np.float64] | None
+        W: NDArray[np.float64]
+
+    class _LinearRegression: ...
+
+    class _LogisticRegression:
+        def __init__(self, *, solver: Literal['lbfgs'], max_iter: int) -> None: ...
+
+    # LinearDML with one outcome and a single binary or continuous treatment.
+    class _LinearDML:
+        def __init__(self, *, model_y: _LinearRegression, model_t: _LinearRegression | _LogisticRegression, cv: int, random_state: int, discrete_treatment: bool) -> None: ...
+        def fit(self, y: np.ndarray[tuple[int], np.dtype[np.float64]], t: NDArray[np.float64] | NDArray[np.int64], /, **features: Unpack[_Features]) -> '_LinearDML': ...
+        def ate(self) -> float: ...
+        def ate_interval(self) -> tuple[float | NDArray[np.float64], float | NDArray[np.float64]]: ...
+        @property
+        def intercept_(self) -> float | NDArray[np.float64]: ...
+        @property
+        def coef_(self) -> NDArray[np.float64]: ...
+
 
 class TestDMLBasic:
     """Basic DML functionality tests."""
@@ -575,8 +601,13 @@ class TestDMLEconmlComparison:
         
         Uses synthetic data with known true ATE for validation.
         """
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression, LogisticRegression
+        if MYPY:
+            LinearDML: TypeAlias = _LinearDML
+            LinearRegression: TypeAlias = _LinearRegression
+            LogisticRegression: TypeAlias = _LogisticRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression, LogisticRegression
         
         np.random.seed(42)
         n = 500
@@ -650,8 +681,12 @@ class TestDMLEconmlComparison:
         
         Uses synthetic data with known true marginal effect.
         """
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression
+        if MYPY:
+            LinearDML: TypeAlias = _LinearDML
+            LinearRegression: TypeAlias = _LinearRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression
         
         np.random.seed(123)
         n = 500
@@ -721,8 +756,13 @@ class TestDMLEconmlComparison:
         Uses DGP with known heterogeneous effects:
         CATE(X) = θ₀ + θ₁*X₁ + θ₂*X₂ = 2.0 + 0.5*X₁ + 0.3*X₂
         """
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression, LogisticRegression
+        if MYPY:
+            LinearDML: TypeAlias = _LinearDML
+            LinearRegression: TypeAlias = _LinearRegression
+            LogisticRegression: TypeAlias = _LogisticRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression, LogisticRegression
         
         np.random.seed(456)
         n = 1000  # Larger sample for better CATE estimation

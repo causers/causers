@@ -21,6 +21,20 @@ from typing import Callable, Dict, Any, List, Tuple, Optional
 import numpy as np
 import polars as pl
 
+MYPY = False
+if MYPY:
+    from typing import TypedDict
+    from benchmark_performance import _StatsModels
+
+    class _SCResult(TypedDict):
+        Config: str
+        method: str
+        panel_size: str
+        causers_ms: float
+        reference_ms: float
+        speedup: float
+        faster: bool
+
 
 # ============================================================
 # Timing utilities
@@ -122,14 +136,14 @@ def generate_linear_regression_data(
                 cluster_ids = np.concatenate([cluster_ids, np.arange(remainder)])
         else:  # imbalanced
             # Some clusters have 5x more observations
-            cluster_sizes = []
+            raw_sizes: list[int] = []
             for i in range(n_clusters):
                 size = n_obs // n_clusters
                 if i < 10:  # First 10 clusters are 5x larger
                     size *= 5
-                cluster_sizes.append(size)
+                raw_sizes.append(size)
             # Normalize to sum to n_obs
-            cluster_sizes = np.array(cluster_sizes)
+            cluster_sizes = np.array(raw_sizes)
             cluster_sizes = (cluster_sizes / cluster_sizes.sum() * n_obs).astype(int)
             cluster_sizes[-1] = n_obs - cluster_sizes[:-1].sum()  # Ensure exact sum
             cluster_ids = np.repeat(range(n_clusters), cluster_sizes)
@@ -275,14 +289,14 @@ def generate_logistic_regression_data(
                 cluster_ids = np.concatenate([cluster_ids, np.arange(remainder)])
         else:  # imbalanced
             # Some clusters have 5x more observations
-            cluster_sizes = []
+            raw_sizes: list[int] = []
             for i in range(n_clusters):
                 size = n_obs // n_clusters
                 if i < 10:  # First 10 clusters are 5x larger
                     size *= 5
-                cluster_sizes.append(size)
+                raw_sizes.append(size)
             # Normalize to sum to n_obs
-            cluster_sizes = np.array(cluster_sizes)
+            cluster_sizes = np.array(raw_sizes)
             cluster_sizes = (cluster_sizes / cluster_sizes.sum() * n_obs).astype(int)
             cluster_sizes[-1] = n_obs - cluster_sizes[:-1].sum()  # Ensure exact sum
             cluster_ids = np.repeat(range(n_clusters), cluster_sizes)
@@ -372,7 +386,7 @@ def generate_sdid_panel(
 ) -> pl.DataFrame:
     """Generate synthetic DID panel data in long format."""
     np.random.seed(seed)
-    data = {"unit": [], "time": [], "y": [], "treated": []}
+    data: dict[str, list[int | float]] = {"unit": [], "time": [], "y": [], "treated": []}
     
     for unit in range(n_units):
         is_treated = unit < n_treated
@@ -413,7 +427,7 @@ def generate_sc_panel(
     """
     np.random.seed(seed)
     n_periods = n_pre + n_post
-    data = {"unit": [], "time": [], "y": [], "treated": []}
+    data: dict[str, list[int | float]] = {"unit": [], "time": [], "y": [], "treated": []}
     
     # Treated unit (unit 0)
     for t in range(n_periods):
@@ -495,7 +509,10 @@ def benchmark_linear_regression(sizes: Dict[str, int]) -> List[Dict[str, Any]]:
     from causers import linear_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
         HAS_STATSMODELS = True
     except ImportError:
         HAS_STATSMODELS = False
@@ -547,7 +564,10 @@ def benchmark_linear_regression_comprehensive() -> List[Dict[str, Any]]:
     from causers import linear_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
     except ImportError:
         print("⚠️  statsmodels not installed - skipping comprehensive linear_regression comparison")
         return []
@@ -809,7 +829,10 @@ def benchmark_logistic_regression(sizes: Dict[str, int]) -> List[Dict[str, Any]]
     from causers import logistic_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
         HAS_STATSMODELS = True
     except ImportError:
         HAS_STATSMODELS = False
@@ -861,7 +884,10 @@ def benchmark_logistic_regression_comprehensive() -> List[Dict[str, Any]]:
     from causers import logistic_regression
     
     try:
-        import statsmodels.api as sm
+        if MYPY:
+            sm: _StatsModels
+        else:
+            import statsmodels.api as sm
     except ImportError:
         print("⚠️  statsmodels not installed - skipping comprehensive logistic_regression comparison")
         return []
@@ -1227,8 +1253,11 @@ def benchmark_synthetic_did(sizes: Dict[str, Tuple[int, int, int, int]]) -> List
     from causers import synthetic_did
     
     try:
-        from azcausal.core.panel import Panel
-        from azcausal.estimators.panel.sdid import SDID
+        if MYPY:
+            from benchmark_performance import _Panel as Panel, _SDID as SDID
+        else:
+            from azcausal.core.panel import Panel
+            from azcausal.estimators.panel.sdid import SDID
         HAS_AZCAUSAL = True
     except ImportError:
         HAS_AZCAUSAL = False
@@ -1278,7 +1307,7 @@ def benchmark_synthetic_did(sizes: Dict[str, Tuple[int, int, int, int]]) -> List
     return results
 
 
-def benchmark_synthetic_control() -> List[Dict[str, Any]]:
+def benchmark_synthetic_control() -> 'list[_SCResult]':
     """Benchmark synthetic_control vs pysyncon for all methods.
     
     Compares causers.synthetic_control with pysyncon.Synth for:
@@ -1290,7 +1319,10 @@ def benchmark_synthetic_control() -> List[Dict[str, Any]]:
     from causers import synthetic_control
     
     try:
-        from pysyncon import Synth, AugSynth, PenalizedSynth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth, _AugSynth as AugSynth, _PenalizedSynth as PenalizedSynth
+        else:
+            from pysyncon import Synth, AugSynth, PenalizedSynth
         HAS_PYSYNCON = True
     except ImportError:
         HAS_PYSYNCON = False
@@ -1310,7 +1342,7 @@ def benchmark_synthetic_control() -> List[Dict[str, Any]]:
     print("  - Robust SC (causers only - pysyncon RobustSynth has bugs)")
     print()
     
-    results = []
+    results: list[_SCResult] = []
     
     # Test each panel size
     for n_control, n_pre, n_post, label in SYNTHETIC_CONTROL_CONFIGS:
@@ -1400,7 +1432,10 @@ def benchmark_synthetic_control() -> List[Dict[str, Any]]:
         # Augmented SC benchmark
         # =============================================================
         # Prepare dataprep for AugSynth
-        from pysyncon import Dataprep
+        if MYPY:
+            from benchmark_performance import _Dataprep as Dataprep
+        else:
+            from pysyncon import Dataprep
         dataprep = Dataprep(
             foo=df_pandas,
             predictors=["y"],
@@ -1477,7 +1512,7 @@ def benchmark_synthetic_control() -> List[Dict[str, Any]]:
     return results
 
 
-def print_synthetic_control_summary(results: List[Dict[str, Any]]) -> None:
+def print_synthetic_control_summary(results: 'list[_SCResult]') -> None:
     """Print formatted summary table for synthetic control benchmarks."""
     if not results:
         return
@@ -1601,10 +1636,11 @@ def print_summary_extended(
     logit_results: List[Dict],
     logit_comprehensive_results: List[Dict],
     sdid_results: List[Dict],
-    sc_results: List[Dict] = None
+    sc_results: 'list[_SCResult] | None' = None
 ) -> bool:
     """Print summary table and return overall pass/fail."""
-    all_results = []
+    r: dict[str, str | float | None] | _SCResult
+    all_results: list[dict[str, str | float | None] | _SCResult] = []
     
     # Collect all results for overall assessment
     if lr_results:
@@ -1672,7 +1708,10 @@ def test_synthetic_control_benchmark_traditional():
     from causers import synthetic_control
     
     try:
-        from pysyncon import Synth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth
+        else:
+            from pysyncon import Synth
     except ImportError:
         import pytest
         pytest.skip("pysyncon not installed")
@@ -1718,7 +1757,10 @@ def test_synthetic_control_benchmark_penalized():
     from causers import synthetic_control
     
     try:
-        from pysyncon import PenalizedSynth
+        if MYPY:
+            from benchmark_performance import _PenalizedSynth as PenalizedSynth
+        else:
+            from pysyncon import PenalizedSynth
     except ImportError:
         import pytest
         pytest.skip("pysyncon not installed")
@@ -1763,7 +1805,10 @@ def test_synthetic_control_benchmark_augmented():
     from causers import synthetic_control
     
     try:
-        from pysyncon import AugSynth, Dataprep
+        if MYPY:
+            from benchmark_performance import _AugSynth as AugSynth, _Dataprep as Dataprep
+        else:
+            from pysyncon import AugSynth, Dataprep
     except ImportError:
         import pytest
         pytest.skip("pysyncon not installed")
@@ -1840,7 +1885,10 @@ def test_synthetic_control_benchmark_all_methods():
     from causers import synthetic_control
     
     try:
-        from pysyncon import Synth, PenalizedSynth, AugSynth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth, _PenalizedSynth as PenalizedSynth, _AugSynth as AugSynth
+        else:
+            from pysyncon import Synth, PenalizedSynth, AugSynth
         HAS_PYSYNCON = True
     except ImportError:
         HAS_PYSYNCON = False
@@ -1957,8 +2005,11 @@ def benchmark_dml() -> List[Dict[str, Any]]:
     
     # Try to import econml for comparison
     try:
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression, LogisticRegression
+        if MYPY:
+            from test_dml import _LinearDML as LinearDML, _LinearRegression as LinearRegression, _LogisticRegression as LogisticRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression, LogisticRegression
         HAS_ECONML = True
     except ImportError:
         HAS_ECONML = False
@@ -2044,6 +2095,7 @@ def benchmark_dml() -> List[Dict[str, Any]]:
                 # For CATE configs: use econml with X for heterogeneity
                 def run_econml_cate(_x=x, _y=y, _d=d, _treatment_type=treatment_type, _n_folds=n_folds):
                     model_y = LinearRegression()
+                    model_t: LogisticRegression | LinearRegression
                     if _treatment_type == "binary":
                         model_t = LogisticRegression(solver='lbfgs', max_iter=200)
                         discrete = True
@@ -2077,6 +2129,7 @@ def benchmark_dml() -> List[Dict[str, Any]]:
                 # For ATE configs: use econml with W only (no X)
                 def run_econml_ate(_x=x, _y=y, _d=d, _treatment_type=treatment_type, _n_folds=n_folds):
                     model_y = LinearRegression()
+                    model_t: LogisticRegression | LinearRegression
                     if _treatment_type == "binary":
                         model_t = LogisticRegression(solver='lbfgs', max_iter=200)
                         discrete = True
@@ -2142,8 +2195,11 @@ def benchmark_dml_vs_econml() -> List[Dict[str, Any]]:
     from causers import dml
     
     try:
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression, LogisticRegression
+        if MYPY:
+            from test_dml import _LinearDML as LinearDML, _LinearRegression as LinearRegression, _LogisticRegression as LogisticRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression, LogisticRegression
         HAS_ECONML = True
     except ImportError:
         HAS_ECONML = False
@@ -2192,6 +2248,7 @@ def benchmark_dml_vs_econml() -> List[Dict[str, Any]]:
         # Define econml runner
         def run_econml(_x=x, _y=y, _d=d, _treatment_type=treatment_type):
             model_y = LinearRegression()
+            model_t: LogisticRegression | LinearRegression
             if _treatment_type == "binary":
                 model_t = LogisticRegression(solver='lbfgs', max_iter=200)
                 discrete = True
@@ -2371,8 +2428,11 @@ def test_dml_vs_econml_benchmark():
     from causers import dml
     
     try:
-        from econml.dml import LinearDML
-        from sklearn.linear_model import LinearRegression, LogisticRegression
+        if MYPY:
+            from test_dml import _LinearDML as LinearDML, _LinearRegression as LinearRegression, _LogisticRegression as LogisticRegression
+        else:
+            from econml.dml import LinearDML
+            from sklearn.linear_model import LinearRegression, LogisticRegression
     except ImportError:
         import pytest
         pytest.skip("econml not installed")

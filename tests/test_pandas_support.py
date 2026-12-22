@@ -21,18 +21,21 @@ import pytest
 
 # Conditional third-party imports
 try:
+    MYPY = False
     import pandas as pd
     HAS_PANDAS = True
 except ImportError:
     HAS_PANDAS = False
-    pd = None
+    if not MYPY:
+        pd = None
 
 try:
     import pyarrow as pa
     HAS_PYARROW = True
 except ImportError:
     HAS_PYARROW = False
-    pa = None
+    if not MYPY:
+        pa = None
 
 # Local imports
 import causers
@@ -45,6 +48,11 @@ from causers._pandas_compat import (
     is_arrow_backed,
     validate_pandas_dataframe,
 )
+
+if MYPY:
+    # List inputs supported by pandas but missing from pandas-stubs.
+    def _sparse_array(data: list[float]) -> pd.arrays.SparseArray: ...
+    def _arrow_array(data: list[float] | list[int], *, dtype: pd.ArrowDtype) -> pd.arrays.ArrowExtensionArray: ...
 
 
 # =============================================================================
@@ -236,6 +244,9 @@ class TestOutputEquivalence:
         np.testing.assert_allclose(
             pd_result.coefficients, pl_result.coefficients, rtol=1e-6
         )
+        if MYPY:
+            # Both calls use the default intercept and no fixed effects.
+            assert pd_result.intercept is not None and pl_result.intercept is not None
         np.testing.assert_allclose(
             pd_result.intercept, pl_result.intercept, rtol=1e-6
         )
@@ -372,7 +383,11 @@ class TestErrorMessages:
     @pytest.mark.skipif(not HAS_PANDAS, reason="pandas not installed")
     def test_sparse_column_error(self) -> None:
         """Should raise ValueError for sparse columns."""
-        sparse_arr = pd.arrays.SparseArray([1.0, 0.0, 0.0, 2.0])
+        if MYPY:
+            sparse_array = _sparse_array
+        else:
+            sparse_array = pd.arrays.SparseArray
+        sparse_arr = sparse_array([1.0, 0.0, 0.0, 2.0])
         df = pd.DataFrame({"x": sparse_arr, "y": [1.0, 2.0, 3.0, 4.0]})
         
         with pytest.raises(ValueError, match="Sparse columns not supported"):
@@ -429,8 +444,12 @@ class TestArrowExtraction:
     @pytest.mark.skipif(not HAS_PANDAS or not HAS_PYARROW, reason="pandas/pyarrow not installed")
     def test_arrow_backed_float64(self) -> None:
         """Should extract Arrow-backed float64 columns."""
+        if MYPY:
+            array = _arrow_array
+        else:
+            array = pd.array
         df = pd.DataFrame({
-            "x": pd.array([1.0, 2.0, 3.0], dtype=pd.ArrowDtype(pa.float64()))
+            "x": array([1.0, 2.0, 3.0], dtype=pd.ArrowDtype(pa.float64()))
         })
         
         assert is_arrow_backed(df["x"])
@@ -441,8 +460,12 @@ class TestArrowExtraction:
     @pytest.mark.skipif(not HAS_PANDAS or not HAS_PYARROW, reason="pandas/pyarrow not installed")
     def test_arrow_backed_int64_conversion(self) -> None:
         """Arrow int64 should convert to float64."""
+        if MYPY:
+            array = _arrow_array
+        else:
+            array = pd.array
         df = pd.DataFrame({
-            "x": pd.array([1, 2, 3], dtype=pd.ArrowDtype(pa.int64()))
+            "x": array([1, 2, 3], dtype=pd.ArrowDtype(pa.int64()))
         })
         
         assert is_arrow_backed(df["x"])
@@ -454,8 +477,12 @@ class TestArrowExtraction:
     @pytest.mark.skipif(not HAS_PANDAS or not HAS_PYARROW, reason="pandas/pyarrow not installed")
     def test_mixed_arrow_numpy_columns(self) -> None:
         """Should handle mixed Arrow/NumPy columns."""
+        if MYPY:
+            array = _arrow_array
+        else:
+            array = pd.array
         df = pd.DataFrame({
-            "x": pd.array([1.0, 2.0, 3.0], dtype=pd.ArrowDtype(pa.float64())),
+            "x": array([1.0, 2.0, 3.0], dtype=pd.ArrowDtype(pa.float64())),
             "y": [4.0, 5.0, 6.0]  # NumPy-backed
         })
         
@@ -587,9 +614,13 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_PANDAS or not HAS_PYARROW, reason="pandas/pyarrow not installed")
     def test_linear_regression_arrow_backed_pandas(self) -> None:
         """Test linear regression with Arrow-backed pandas columns."""
+        if MYPY:
+            array = _arrow_array
+        else:
+            array = pd.array
         data = {
-            "x": pd.array([1.0, 2.0, 3.0, 4.0, 5.0], dtype=pd.ArrowDtype(pa.float64())),
-            "y": pd.array([2.0, 4.0, 6.0, 8.0, 10.0], dtype=pd.ArrowDtype(pa.float64()))
+            "x": array([1.0, 2.0, 3.0, 4.0, 5.0], dtype=pd.ArrowDtype(pa.float64())),
+            "y": array([2.0, 4.0, 6.0, 8.0, 10.0], dtype=pd.ArrowDtype(pa.float64()))
         }
         pd_df = pd.DataFrame(data)
         
@@ -597,6 +628,8 @@ class TestIntegration:
         
         # Perfect linear relationship: y = 2*x
         np.testing.assert_allclose(result.coefficients[0], 2.0, rtol=1e-6)
+        if MYPY:
+            assert result.intercept is not None  # Default intercept, no fixed effects.
         np.testing.assert_allclose(result.intercept, 0.0, atol=1e-6)
     
     @pytest.mark.skipif(not HAS_PANDAS, reason="pandas not installed")

@@ -22,6 +22,8 @@ import pytest
 import causers
 from causers import SyntheticControlResult, synthetic_control
 
+MYPY = False
+
 
 # ============================================================================
 # Test Fixtures and Helpers
@@ -162,7 +164,7 @@ def generate_sc_panel(
     np.random.seed(seed)
     
     n_periods = n_pre + n_post
-    data = {
+    data: dict[str, list[int | float]] = {
         'unit': [],
         'time': [],
         'y': [],
@@ -1036,7 +1038,10 @@ class TestPysynconParityDirect:
         """
         pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
-        from pysyncon import Synth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth
+        else:
+            from pysyncon import Synth
         
         # Convert to pandas for pysyncon
         df_pandas = self._polars_to_pandas(parity_panel_simple)
@@ -1090,7 +1095,10 @@ class TestPysynconParityDirect:
         """
         pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
-        from pysyncon import Synth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth
+        else:
+            from pysyncon import Synth
         
         df_pandas = self._polars_to_pandas(parity_panel_varied)
         n_pre, n_post = 8, 4
@@ -1134,7 +1142,10 @@ class TestPysynconParityDirect:
         """
         pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
-        from pysyncon import AugSynth, Dataprep
+        if MYPY:
+            from benchmark_performance import _AugSynth as AugSynth, _Dataprep as Dataprep
+        else:
+            from pysyncon import AugSynth, Dataprep
         
         df_pandas = self._polars_to_pandas(parity_panel_varied)
         n_pre, n_post = 8, 4
@@ -1194,7 +1205,10 @@ class TestPysynconParityDirect:
         """
         pysyncon = pytest.importorskip("pysyncon")
         import pandas as pd
-        from pysyncon import PenalizedSynth
+        if MYPY:
+            from benchmark_performance import _PenalizedSynth as PenalizedSynth
+        else:
+            from pysyncon import PenalizedSynth
         
         df_pandas = self._polars_to_pandas(parity_panel_varied)
         n_pre, n_post = 8, 4
@@ -1939,7 +1953,10 @@ class TestComplexWeightParity:
         - Both converge to local optima that may differ slightly
         """
         pysyncon = pytest.importorskip("pysyncon")
-        from pysyncon import Synth
+        if MYPY:
+            from benchmark_performance import _Synth as Synth
+        else:
+            from pysyncon import Synth
         
         panel, true_weights = complex_weight_panel_6_controls
         n_pre, n_post, n_control = 10, 4, 6
@@ -2009,7 +2026,10 @@ class TestComplexWeightParity:
         pysyncon's penalty produces different behavior.
         """
         pysyncon = pytest.importorskip("pysyncon")
-        from pysyncon import PenalizedSynth
+        if MYPY:
+            from benchmark_performance import _PenalizedSynth as PenalizedSynth
+        else:
+            from pysyncon import PenalizedSynth
         
         panel, true_weights = complex_weight_panel_6_controls
         n_pre, n_post, n_control = 10, 4, 6
@@ -2089,7 +2109,10 @@ class TestComplexWeightParity:
         Tolerance: rtol=1e-2 (1%) - accounts for implementation differences
         """
         pysyncon = pytest.importorskip("pysyncon")
-        from pysyncon import AugSynth, Dataprep
+        if MYPY:
+            from benchmark_performance import _AugSynth as AugSynth, _Dataprep as Dataprep
+        else:
+            from pysyncon import AugSynth, Dataprep
         
         panel, true_weights = complex_weight_panel_8_controls
         n_pre, n_post, n_control = 10, 4, 8

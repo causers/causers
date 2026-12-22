@@ -25,6 +25,23 @@ import pytest
 
 import causers
 
+MYPY = False
+if MYPY:
+    from typing import Literal, TypedDict
+    from typing_extensions import Unpack
+    import pandas as pd
+    from numpy.typing import NDArray
+    from benchmark_performance import _OLS, _StatsModels
+
+    class _BootstrapOptions(TypedDict):
+        B: int
+        cluster: NDArray[np.int64]
+        param: str
+        seed: int  # Upstream tests/test_seeds.py exercises integer seeds.
+        show: bool
+
+    def _wildboottest(model: _OLS, *, bootstrap_type: Literal['11'] = ..., weights_type: Literal['webb'] = ..., **options: Unpack[_BootstrapOptions]) -> pd.DataFrame: ...
+
 
 # =============================================================================
 # Constants
@@ -297,8 +314,12 @@ class TestBootstrapSE:
         """Test bootstrap SE matches wildboottest within rtol=1e-2."""
         # Skip if wildboottest or statsmodels not available
         pytest.importorskip("wildboottest")
-        sm = pytest.importorskip("statsmodels.api")
-        from wildboottest.wildboottest import wildboottest
+        if MYPY:
+            sm: _StatsModels
+            wildboottest = _wildboottest
+        else:
+            sm = pytest.importorskip("statsmodels.api")
+            from wildboottest.wildboottest import wildboottest
         
         df = small_cluster_data
         
@@ -1316,8 +1337,12 @@ class TestWebbWildboottestValidation:
         """
         # Skip if wildboottest or statsmodels not available
         wbt = pytest.importorskip("wildboottest")
-        sm = pytest.importorskip("statsmodels.api")
-        from wildboottest.wildboottest import wildboottest
+        if MYPY:
+            sm: _StatsModels
+            wildboottest = _wildboottest
+        else:
+            sm = pytest.importorskip("statsmodels.api")
+            from wildboottest.wildboottest import wildboottest
         
         df = validation_data
         
