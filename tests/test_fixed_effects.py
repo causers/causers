@@ -108,6 +108,19 @@ class TestOneWayFixedEffects:
         assert result.coefficients[0] > 0  # Positive relationship
         assert result.coefficients[1] > 0  # Positive relationship
 
+    @pytest.mark.parametrize("second_level, overall", [(2.0, 0.0), (4.0, 1.0)])
+    def test_r_squared_without_within_variation(self, second_level, overall):
+        df = pl.DataFrame(
+            {
+                "entity": [1, 1, 1, 2, 2, 2],
+                "x": [-1.0, 0.0, 1.0] * 2,
+                "y": [2.0] * 3 + [second_level] * 3,
+            }
+        )
+        result = causers.linear_regression(df, "x", "y", fixed_effects="entity")
+        assert result.r_squared == overall
+        assert result.within_r_squared == 0.0
+
     def test_one_way_fe_within_r_squared(self):
         """One-way FE returns within R-squared."""
         df = pl.DataFrame(

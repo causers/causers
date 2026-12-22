@@ -573,6 +573,24 @@ fn linear_regression(
     )
 }
 
+fn is_finite_constant(values: &[f64]) -> bool {
+    let Some((&first, rest)) = values.split_first() else {
+        return false;
+    };
+    first.is_finite() && rest.iter().all(|&value| value == first)
+}
+
+#[test]
+fn test_is_finite_constant() {
+    assert!(!is_finite_constant(&[]));
+    assert!(is_finite_constant(&[58.55112819367977; 5]));
+    assert!(is_finite_constant(&[0.0, -0.0]));
+    assert!(!is_finite_constant(&[1.0, 1.0 + f64::EPSILON]));
+    assert!(!is_finite_constant(&[f64::INFINITY; 2]));
+    assert!(!is_finite_constant(&[f64::NEG_INFINITY; 2]));
+    assert!(!is_finite_constant(&[f64::NAN; 2]));
+}
+
 /// Optimized linear regression computation using flat data directly.
 ///
 /// This function builds the faer::Mat directly from flat array data,
@@ -754,7 +772,8 @@ fn compute_linear_regression_flat(
     let ss_res: f64 = residuals.iter().map(|r| r.powi(2)).sum();
     let ss_tot: f64 = y.iter().map(|yi| (yi - y_mean).powi(2)).sum();
 
-    let r_squared = if ss_tot == 0.0 {
+    // A rounded mean can give identical outcomes a positive centered sum of squares.
+    let r_squared = if ss_tot == 0.0 || is_finite_constant(y) {
         0.0
     } else {
         1.0 - (ss_res / ss_tot)
