@@ -69,6 +69,7 @@ Repository = "https://github.com/causers/causers"
 Issues = "https://github.com/causers/causers/issues"
 
 [tool.maturin]
+features = ["extension-module"]
 # Python source directory
 python-source = "python"
 # Module name (must match Rust library name)

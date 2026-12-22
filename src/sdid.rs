@@ -2691,11 +2691,24 @@ mod tests {
             n_units: 2,
             n_periods: 3,
         };
-        let config = FrankWolfeConfig::default();
-        let solver = SyntheticDIDSolver::new(panel.clone(), config.clone());
+        for config in [
+            FrankWolfeConfig::default(),
+            FrankWolfeConfig {
+                max_iterations: 1000,
+                ..FrankWolfeConfig::default()
+            },
+        ] {
+            let solver = SyntheticDIDSolver::new(panel.clone(), config.clone());
 
-        assert_eq!(solver.panel.n_units, 2);
-        assert_eq!(solver.config.max_iterations, 1000);
+            assert_eq!(solver.panel.n_units, panel.n_units);
+            assert_eq!(solver.panel.n_periods, panel.n_periods);
+            assert_eq!(solver.panel.outcomes, panel.outcomes);
+            assert_eq!(solver.panel.control_indices, panel.control_indices);
+            assert_eq!(solver.panel.treated_indices, panel.treated_indices);
+            assert_eq!(solver.panel.pre_period_indices, panel.pre_period_indices);
+            assert_eq!(solver.panel.post_period_indices, panel.post_period_indices);
+            assert_eq!(solver.config.max_iterations, config.max_iterations);
+        }
     }
 
     // ========================================================================

@@ -746,19 +746,10 @@ pub fn boolean_to_numeric(values: &[bool]) -> Vec<f64> {
 ///
 /// # Example
 ///
-/// ```
-/// use causers::balance::{compute_unweighted_moments, GroupCovariateStats};
-///
-/// let values = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
-/// let mask = vec![true, true, true, false, false, false];
-///
-/// let (treated, control) = compute_unweighted_moments(&values, &mask).unwrap();
-///
-/// // Treated group: [1, 2, 3], mean = 2
-/// // Control group: [4, 5, 6], mean = 5
-/// assert!((treated.mean - 2.0).abs() < 1e-10);
-/// assert!((control.mean - 5.0).abs() < 1e-10);
-/// ```
+/// For values `[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]`, the mask
+/// `[true, true, true, false, false, false]` assigns the first three values
+/// to treatment and the last three to control. The treated mean is
+/// `(1 + 2 + 3) / 3 = 2`, and the control mean is `(4 + 5 + 6) / 3 = 5`.
 pub fn compute_unweighted_moments(
     values: &[f64],
     mask: &[bool],
@@ -1223,16 +1214,9 @@ pub fn identify_groups_str(
 ///
 /// # Example
 ///
-/// ```
-/// use causers::balance::compute_smd;
-///
-/// // Treatment mean = 10, Control mean = 8
-/// // Treatment variance = 4, Control variance = 4
-/// // Pooled SD = sqrt((4 + 4) / 2) = 2
-/// // SMD = (10 - 8) / 2 = 1.0
-/// let smd = compute_smd(10.0, 8.0, 4.0, 4.0);
-/// assert!((smd - 1.0).abs() < 1e-10);
-/// ```
+/// With variance 4 in both groups, the pooled standard deviation is
+/// `sqrt((4 + 4) / 2) = 2`. For a treatment mean of 10 and a control mean
+/// of 8, the standardized mean difference is `(10 - 8) / 2 = 1`.
 pub fn compute_smd(mean_t: f64, mean_c: f64, var_t_unadj: f64, var_c_unadj: f64) -> f64 {
     // Pooled variance from UNADJUSTED variances
     let pooled_var = (var_t_unadj + var_c_unadj) / 2.0;
@@ -1283,17 +1267,9 @@ pub fn compute_smd(mean_t: f64, mean_c: f64, var_t_unadj: f64, var_c_unadj: f64)
 ///
 /// # Example
 ///
-/// ```
-/// use causers::balance::compute_variance_ratio;
-///
-/// // Equal variances
-/// let vr = compute_variance_ratio(4.0, 4.0);
-/// assert!((vr - 1.0).abs() < 1e-10);
-///
-/// // Treatment has twice the variance
-/// let vr = compute_variance_ratio(8.0, 4.0);
-/// assert!((vr - 2.0).abs() < 1e-10);
-/// ```
+/// With variance 4 in both groups, the ratio is `4 / 4 = 1`. If the treatment
+/// variance doubles to 8 while the control variance stays at 4, the ratio
+/// becomes `8 / 4 = 2`.
 pub fn compute_variance_ratio(var_t: f64, var_c: f64) -> f64 {
     // Handle zero control variance
     if var_c == 0.0 {
@@ -1445,6 +1421,40 @@ pub fn compute_balance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_example_unweighted_moments() {
+        let values = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        let mask = vec![true, true, true, false, false, false];
+
+        let (treated, control) = compute_unweighted_moments(&values, &mask).unwrap();
+
+        // Treated group: [1, 2, 3], mean = 2
+        // Control group: [4, 5, 6], mean = 5
+        assert!((treated.mean - 2.0).abs() < 1e-10);
+        assert!((control.mean - 5.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_example_smd() {
+        // Treatment mean = 10, Control mean = 8
+        // Treatment variance = 4, Control variance = 4
+        // Pooled SD = sqrt((4 + 4) / 2) = 2
+        // SMD = (10 - 8) / 2 = 1.0
+        let smd = compute_smd(10.0, 8.0, 4.0, 4.0);
+        assert!((smd - 1.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_example_variance_ratio() {
+        // Equal variances
+        let vr = compute_variance_ratio(4.0, 4.0);
+        assert!((vr - 1.0).abs() < 1e-10);
+
+        // Treatment has twice the variance
+        let vr = compute_variance_ratio(8.0, 4.0);
+        assert!((vr - 2.0).abs() < 1e-10);
+    }
 
     // ========================================================================
     // BalanceError Display Tests
