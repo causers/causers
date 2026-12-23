@@ -18,6 +18,8 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -48,6 +50,13 @@ jobs:
               *config["build-system"]["requires"],
               *project["dependencies"],
               *project["optional-dependencies"]["test"],
+              "black[jupyter]==26.12.0",
+              "ruff==0.17.8",
+              "mypy==2.5.0",
+              "pandas==2.3.3",
+              "pandas-stubs==2.3.3.260113",
+              "pyarrow==26.0.1",
+              "pyarrow-stubs==26.0.1.20261221",
           ]
           subprocess.run([sys.executable, "-m", "pip", "install", *requirements], check=True)
           PY
@@ -71,4 +80,46 @@ jobs:
           from pysyncon import AugSynth, Dataprep, PenalizedSynth, Synth
           PY
 
+          python -c 'import IPython, tokenize_rt'
+
+          cargo fmt --check
+          cargo clippy
+          ruff check .
+          black --check --verbose .
+          mypy .
           ./scripts/test.sh
+
+      - name: Build and verify release wheel
+        shell: bash
+        run: |
+          out=$(mktemp -d "$RUNNER_TEMP/wheels.XXXXXXXX")
+          "$RUNNER_TEMP/venv/bin/maturin" build --release --out "$out"
+          shopt -s nullglob
+          wheels=("$out"/*.whl)
+          if (( ${#wheels[@]} != 1 )) || [[ ! -f "${wheels[0]}" ]]; then
+            echo "Expected one release wheel in $out" >&2
+            exit 1
+          fi
+          wheel=${wheels[0]}
+          uri=$(python -I -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).as_uri())' "$wheel")
+          python_bin=$(command -v python)
+          smoke="$PWD/scripts/smoke_wheel.py"
+
+          for mode in base pandas; do
+            (
+              cell=$(mktemp -d "$RUNNER_TEMP/$mode.XXXXXXXX")
+              cd "$cell"
+              cp "$smoke" smoke_wheel.py
+              clean=(env -i PATH=/usr/bin:/bin HOME="$cell" PIP_CONFIG_FILE=/dev/null)
+              "${clean[@]}" "$python_bin" -I -m venv env
+              consumer=("${clean[@]}" env/bin/python -I)
+              package=causers
+              if [[ $mode == pandas ]]; then
+                package='causers[pandas]'
+              fi
+              "${consumer[@]}" -m pip install --report install.json "$package @ $uri"
+              "${consumer[@]}" -m pip check
+              "${consumer[@]}" -m pip freeze --all
+              "${consumer[@]}" smoke_wheel.py "$mode" --wheel "$wheel"
+            )
+          done

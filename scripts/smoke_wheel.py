@@ -44,12 +44,15 @@ def _check_install(wheel: Path, mode: str) -> None:
     if "requested_extras" in entry:
         assert entry["requested_extras"] == (["pandas"] if mode == "pandas" else [])
     for name in ("causers", "polars", "numpy", "pandas", "pyarrow"):
+        excluded = mode == "base" and name in ("pandas", "pyarrow")
         try:
             version = metadata.version(name)
         except metadata.PackageNotFoundError:
-            if mode != "base" or name not in ("pandas", "pyarrow"):
+            if not excluded:
                 raise
             version = "absent"
+        else:
+            assert not excluded, f"Unexpected {name} {version} in base install"
         print(name, version)
 
     import causers
@@ -84,10 +87,8 @@ def _main() -> None:
 
     x = [2.0, 4.0, 6.0, 1.0, 2.0, 5.0, 10.0]
     data = {"T": [1, 1, 1, 0, 0, 0, 0], "x": x, "y": [1 + 2 * v for v in x]}
-    if args.mode == "pandas":
-        df = import_module("pandas").DataFrame(data)
-    else:
-        df = pl.DataFrame(data)
+    frame = import_module("pandas").DataFrame if args.mode == "pandas" else pl.DataFrame
+    df = frame(data)
 
     fit = causers.linear_regression(df, ["x"], "y")
     assert isinstance(fit, causers.LinearRegressionResult), type(fit)
@@ -101,6 +102,11 @@ def _main() -> None:
     assert (balance.n_treated, balance.n_control) == (3, 4)
     expected = (4 - 4.5) / math.sqrt((4 + 49 / 3) / 2)
     assert abs(balance.smd["x"] - expected) < 1e-10
+
+    constant = frame({"x": [0.0, 0.0, 0.0, 3.0, 3.0], "y": [58.55112819367977] * 5})
+    result = causers.linear_regression(constant, "x", "y")
+    print("constant y r_squared", result.r_squared)
+    assert result.r_squared == 0.0
 
 
 if __name__ == "__main__":
