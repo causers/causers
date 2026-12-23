@@ -769,30 +769,43 @@ class TestPerformance:
 
         x_cols = [f"x{i}" for i in range(n_params)]
 
-        # Time HC3 (no clustering)
-        start = time.perf_counter()
-        for _ in range(3):
-            causers.linear_regression(df, x_cols, "y")
-        hc3_time = (time.perf_counter() - start) / 3
+        batch_size = 3
+        schedule = (("hc3", "cluster"), ("cluster", "hc3")) * 2
 
-        # Time analytical clustered SE
+        # Warm each path once before alternating which batch runs first.
+        for _ in range(batch_size):
+            causers.linear_regression(df, x_cols, "y")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            start = time.perf_counter()
-            for _ in range(3):
+            for _ in range(batch_size):
                 causers.linear_regression(df, x_cols, "y", cluster="cluster_id")
-            cluster_time = (time.perf_counter() - start) / 3
 
-        # Clustered SE should be ≤ 2× HC3
+        elapsed = {"hc3": 0.0, "cluster": 0.0}
+        for pair in schedule:
+            for method in pair:
+                if method == "hc3":
+                    start = time.perf_counter()
+                    for _ in range(batch_size):
+                        causers.linear_regression(df, x_cols, "y")
+                    duration = time.perf_counter() - start
+                else:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        start = time.perf_counter()
+                        for _ in range(batch_size):
+                            causers.linear_regression(df, x_cols, "y", cluster="cluster_id")
+                        duration = time.perf_counter() - start
+                elapsed[method] += duration
+
+        calls_per_method = len(schedule) * batch_size
+        hc3_time = elapsed["hc3"] / calls_per_method
+        cluster_time = elapsed["cluster"] / calls_per_method
         ratio = cluster_time / hc3_time
-        assert (
-            ratio <= 2.0
-        ), f"Analytical clustered SE is {ratio:.2f}× slower than HC3 (target: ≤2×)"
-
-        print(
-            f"\nPerformance: HC3={hc3_time*1000:.1f}ms, "
-            f"Clustered={cluster_time*1000:.1f}ms, Ratio={ratio:.2f}×"
+        performance = (
+            f"HC3 mean={hc3_time}s, clustered mean={cluster_time}s, clustered/HC3={ratio}×"
         )
+        assert ratio <= 2.0, f"{performance} (target: ≤2×)"
+        print(f"\nPerformance: {performance}")
 
     @pytest.mark.slow
     def test_bootstrap_performance(self):
